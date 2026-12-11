@@ -57,26 +57,36 @@ def short(text, limit=60):
     return text if len(text) <= limit else text[:limit] + "…"
 
 
-def past_edits(deck, slides, per_slide=3):
-    """Earlier edits on these slides, newest first, kept short to save tokens."""
+def past_edits(deck, slides, per_slide=3, preferences=8):
+    """Earlier edits on these slides, newest first, kept short to save tokens.
+
+    The user's own choices (reverted changes, text they changed back themselves) matter most for
+    not repeating a mistake, so up to `preferences` of them are kept per slide; Claude's own
+    earlier edits are only context, so just the latest `per_slide` of those.
+    """
     memories = deck.memories()
     lines = []
     for n in slides:
-        found = []
+        mine, theirs = [], []           # Claude's edits / the user's choices, newest first
         for entry in reversed(memories):
             if entry["by"] == "revert":
-                if n in entry.get("slides", []):
-                    found.append(f"使用者退回過：{short(entry.get('reply', ''))}（別再這樣改）")
+                if n in entry.get("slides", []) and len(theirs) < preferences:
+                    theirs.append(f"使用者退回過：{short(entry.get('reply', ''))}（別再這樣改）")
             else:
+                target = theirs if entry["by"] == "user" else mine
+                limit = preferences if entry["by"] == "user" else per_slide
                 who = "使用者自己改" if entry["by"] == "user" else "Claude 改"
-                found += [f"{who}{c['kind']}：{short(c['before'], 40)} → {short(c['after'], 40)}"
-                          for c in entry.get("changes", [])
-                          if c["slide"] == n and c["kind"] in ("投影片文字", "講稿")]
-            if len(found) >= per_slide:
+                for c in entry.get("changes", []):
+                    if c["slide"] == n and c["kind"] in ("投影片文字", "講稿") and len(target) < limit:
+                        target.append(f"{who}{c['kind']}：{short(c['before'], 40)} → {short(c['after'], 40)}")
+            if len(mine) >= per_slide and len(theirs) >= preferences:
                 break
-        if found:
-            lines.append(f"第{n}頁以前的修改（新到舊）：")
-            lines += [f"   - {line}" for line in found[:per_slide]]
+        if theirs:
+            lines.append(f"第{n}頁使用者的偏好（新到舊，不要再犯）：")
+            lines += [f"   - {line}" for line in theirs]
+        if mine:
+            lines.append(f"第{n}頁 Claude 以前的修改（新到舊）：")
+            lines += [f"   - {line}" for line in mine]
     return lines
 
 
