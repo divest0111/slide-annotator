@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>簡報標註台</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <strong id="deckName">簡報標註台</strong>
+    <span id="status" role="status"></span>
+    <button id="reload" title="在 PowerPoint 改過並存檔後按這裡">重新讀取</button>
+    <button id="shutdown" title="停止接收意見並關掉程式">關閉標註台</button>
+  </header>
+
+  <div id="banner" hidden>
+    <span id="reply"></span>
+    <span class="actions">
+      <button id="showPrev">看修改前</button>
+      <button id="revert">退回上一版</button>
+      <button id="closeBanner">知道了</button>
+    </span>
+  </div>
+
+  <main>
+    <nav id="thumbs" aria-label="投影片列表"></nav>
+
+    <section id="slideArea">
+      <div class="bar">
+        <button id="prevSlide" aria-label="上一頁">‹</button>
+        <span id="slideNo"></span>
+        <button id="nextSlide" aria-label="下一頁">›</button>
+        <span class="hint">點一段文字或圖片，也可以拖一個框</span>
+      </div>
+      <div id="stage">
+        <img id="slideImg" alt="投影片" draggable="false">
+        <div id="overlay"></div>
+      </div>
+    </section>
+
+    <aside>
+      <div id="selection"></div>
+      <textarea id="comment" rows="3" placeholder="哪裡覺得不好？打字或按「說話」"></textarea>
+      <div id="tags"></div>
+      <div class="row">
+        <button id="mic">🎤 說話</button>
+        <button id="add">加入意見</button>
+      </div>
+      <div id="micMsg" class="msg" role="status"></div>
+      <ol id="list"></ol>
+      <button id="send" class="primary">送出</button>
+      <div id="sendMsg" class="msg" role="status"></div>
+    </aside>
+
+    <section id="notesArea">
+      <div class="bar">
+        <strong>講稿</strong>
+        <span class="hint">點一句，或反白幾個字</span>
+        <button id="editNotes">直接修改</button>
+      </div>
+      <div id="notes"></div>
+      <div id="notesEditor" hidden>
+        <textarea id="notesText" rows="10"></textarea>
+        <div class="row">
+          <button id="saveNotes" class="primary">儲存講稿</button>
+          <button id="cancelNotes">取消</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+.venv/
+models/
+workspace/
+config.json
+# Your comments, change history and personal style rules
+profile/
+# Third-party slide-building scripts, license unknown
+slidekit/
+__pycache__/
+# Slides and papers stay on your own machine
+*.pptx
+*.pdf
