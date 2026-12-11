@@ -29,7 +29,7 @@ THRESHOLD = 10      # new entries before Claude is asked to summarise
 MATH_TEXT = "{http://schemas.openxmlformats.org/officeDocument/2006/math}t"
 FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 TARGETS = {"paragraph": "投影片文字", "notes": "講稿", "region": "框選區域",
-           "shape": "圖片或物件", "slide": "整頁"}
+           "shape": "圖片或物件", "slide": "整頁", "deck": "整體方向"}
 
 
 def log_path():
@@ -77,7 +77,14 @@ def one_line(text):
 def record_comments(deck, annotations):
     lines = []
     for a in annotations:
-        lines.append(f"- 第 {a['slide']} 頁 {TARGETS.get(a['target'], a['target'])}")
+        if a["target"] == "deck":
+            if a.get("scopes"):
+                scope = "、".join(s["name"] for s in a["scopes"])
+            else:
+                scope = f"第 {a['range'][0]}–{a['range'][1]} 頁" if a.get("range") else "整份"
+            lines.append(f"- {scope} 整體方向")
+        else:
+            lines.append(f"- 第 {a['slide']} 頁 {TARGETS.get(a['target'], a['target'])}")
         if a.get("text"):
             lines.append(f"  - 指的是：{one_line(a['text'])}")
         lines.append(f"  - 意見：{one_line(a['comment'])}")
@@ -141,32 +148,47 @@ def block_changes(before, after):
             yield " / ".join(old), " / ".join(new)
 
 
-def diff(old_path, new_path, slides=None):
+def change_list(old_path, new_path, slides=None):
+    """Every difference as a dict: slide, kind, shape id (None for notes), before, after."""
     old, new = list(Presentation(old_path).slides), list(Presentation(new_path).slides)
     empty = {"paras": [], "box": None, "sizes": [], "image": None}
     changes = []
+
+    def add(n, kind, shape, before, after):
+        changes.append({"slide": n, "kind": kind, "shape": shape, "before": before, "after": after})
+
     if len(old) != len(new):
-        changes.append((0, "頁數", f"{len(old)} 頁", f"{len(new)} 頁"))
+        add(0, "頁數", None, f"{len(old)} 頁", f"{len(new)} 頁")
     for n in sorted(slides or range(1, min(len(old), len(new)) + 1)):
         if n > min(len(old), len(new)):
             continue
         (a, a_notes), (b, b_notes) = slide_content(old[n - 1]), slide_content(new[n - 1])
         for shape_id in sorted(set(a) | set(b), key=int):
             x, y = a.get(shape_id, empty), b.get(shape_id, empty)
-            changes += [(n, "投影片文字", p, q) for p, q in block_changes(x["paras"], y["paras"])]
+            for p, q in block_changes(x["paras"], y["paras"]):
+                add(n, "投影片文字", shape_id, p, q)
             if x["box"] and y["box"] and x["box"] != y["box"]:
-                changes.append((n, "位置大小", x["box"], y["box"]))
+                add(n, "位置大小", shape_id, x["box"], y["box"])
             if x["sizes"] and y["sizes"] and x["sizes"] != y["sizes"]:
-                changes.append((n, "字級", str(x["sizes"]), str(y["sizes"])))
+                add(n, "字級", shape_id, str(x["sizes"]), str(y["sizes"]))
             if x["image"] != y["image"]:
-                changes.append((n, "圖片", x["image"] or "", y["image"] or ""))
-        changes += [(n, "講稿", p, q) for p, q in block_changes(a_notes, b_notes)]
+                add(n, "圖片", shape_id, x["image"] or "", y["image"] or "")
+        for p, q in block_changes(a_notes, b_notes):
+            add(n, "講稿", None, p, q)
     return changes
 
 
-def record_changes(deck, old_path, slides, source, reply="", counts=False):
-    """Log before/after. `counts` is True when the user made the change themselves."""
-    changes = diff(old_path, deck.working, slides)
+def diff(old_path, new_path, slides=None):
+    return [(c["slide"], c["kind"], c["before"], c["after"])
+            for c in change_list(old_path, new_path, slides)]
+
+
+def record_changes(deck, old_path, slides, source, reply="", counts=False, changes=None):
+    """Log before/after. `counts` is True when the user made the change themselves.
+    `changes` is a change_list() result already computed by the caller."""
+    if changes is None:
+        changes = change_list(old_path, deck.working, slides)
+    changes = [(c["slide"], c["kind"], c["before"], c["after"]) for c in changes]
     if not changes:
         return 0
     name = deck_name(deck)

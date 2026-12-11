@@ -13,7 +13,7 @@ import time
 
 from PIL import Image
 
-from . import config, profile
+from . import config, profile, structure
 from .deck import active_deck, read_json, write_json
 
 HEARTBEAT = config.WORKSPACE / "listening"
@@ -52,12 +52,48 @@ def describe_shapes(shapes):
         for s in shapes)
 
 
+def short(text, limit=60):
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def past_edits(deck, slides, per_slide=3):
+    """Earlier edits on these slides, newest first, kept short to save tokens."""
+    memories = deck.memories()
+    lines = []
+    for n in slides:
+        found = []
+        for entry in reversed(memories):
+            if entry["by"] == "revert":
+                if n in entry.get("slides", []):
+                    found.append(f"使用者退回過：{short(entry.get('reply', ''))}（別再這樣改）")
+            else:
+                who = "使用者自己改" if entry["by"] == "user" else "Claude 改"
+                found += [f"{who}{c['kind']}：{short(c['before'], 40)} → {short(c['after'], 40)}"
+                          for c in entry.get("changes", [])
+                          if c["slide"] == n and c["kind"] in ("投影片文字", "講稿")]
+            if len(found) >= per_slide:
+                break
+        if found:
+            lines.append(f"第{n}頁以前的修改（新到舊）：")
+            lines += [f"   - {line}" for line in found[:per_slide]]
+    return lines
+
+
 def report(deck, submission):
     notes = deck.geometry["slides"]
     lines = [f"收到 {len(submission['annotations'])} 則意見｜工作檔：{deck.working}"]
     for i, a in enumerate(submission["annotations"], start=1):
         target = a["target"]
         head = f"#{i} 第{a['slide']}頁｜"
+        if target == "deck":
+            if a.get("scopes"):
+                scope = "、".join(structure.describe(s) for s in a["scopes"])
+            else:
+                scope = f"第{a['range'][0]}–{a['range'][1]}頁" if a.get("range") else "整份"
+            lines.append(f"#{i} 整體方向（{scope}）")
+            lines.append(f"   目標：{a['comment']}")
+            continue
         if target == "paragraph":
             head += f"shape {a['shape']}"
             if a.get("cell"):
@@ -65,6 +101,11 @@ def report(deck, submission):
             head += f" 第{a['para']}段"
         elif target == "notes":
             head += f"講稿 第{a.get('sentence', '?')}句"
+            if a.get("phrase"):
+                head += "（只針對反白的詞，原文是那個詞）"
+                if a.get("context"):
+                    lines.append(head)
+                    head = f"   所在句：{a['context']}"
         elif target == "shape":
             head += describe_shapes(a.get("shapes", []))
         elif target == "region":
@@ -84,6 +125,10 @@ def report(deck, submission):
     if any(a["target"] == "slide" for a in submission["annotations"]):
         for n in sorted({a["slide"] for a in submission["annotations"] if a["target"] == "slide"}):
             lines.append(f"（第{n}頁整頁圖：{deck.image(n)}；講稿 {len(notes[str(n)].get('notes', ''))} 字）")
+    if any(a["target"] == "deck" for a in submission["annotations"]):
+        lines.append("有整體方向：先執行 .venv\\Scripts\\python -X utf8 -m app.outline [起 迄] 看大綱，"
+                     "照 CLAUDE.md「整體方向」規劃再改。")
+    lines += past_edits(deck, sorted({a["slide"] for a in submission["annotations"] if a["slide"]}))
     guides = [p for p in (profile.style_path(), profile.deck_summary_path(deck)) if p.exists()]
     if guides:
         lines.append("改之前先讀：" + "、".join(str(p.relative_to(config.ROOT)) for p in guides))

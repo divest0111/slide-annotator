@@ -109,6 +109,28 @@ class Deck:
         except OSError:
             return False
 
+    # ---- memory of past edits ----------------------------------------------
+    @property
+    def memory_path(self):
+        return self.folder / "memory.jsonl"
+
+    def remember(self, entry):
+        """Keep every edit and revert, so later edits can avoid repeating a rejected change."""
+        entry = {"time": time.strftime("%Y-%m-%d %H:%M"), **entry}
+        with open(self.memory_path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    def memories(self):
+        if not self.memory_path.exists():
+            return []
+        out = []
+        for line in self.memory_path.read_text(encoding="utf-8").splitlines():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                pass
+        return out
+
     # ---- submissions ----------------------------------------------------
     def submissions(self):
         return [(p, read_json(p)) for p in sorted(self.inbox_dir.glob("sub_*.json"))]

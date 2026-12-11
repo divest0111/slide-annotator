@@ -4,60 +4,93 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>簡報標註台</title>
+  <script>if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark");</script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
-    <strong id="deckName">簡報標註台</strong>
-    <span id="status" role="status"></span>
-    <button id="reload" title="在 PowerPoint 改過並存檔後按這裡">重新讀取</button>
-    <button id="shutdown" title="停止接收意見並關掉程式">關閉標註台</button>
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><span data-icon="slide" data-size="15"></span></span>
+      <strong id="deckName">簡報標註台</strong>
+    </div>
+    <span id="status" class="pill" role="status"><i></i><span id="statusText"></span></span>
+    <div class="headActions">
+      <button id="theme" class="icon" title="切換淺色／深色"></button>
+      <button id="reload" class="ghost" title="在 PowerPoint 改過並存檔後按這裡"><span data-icon="reload"></span>重新讀取</button>
+      <button id="shutdown" class="ghost" title="停止接收意見並關掉程式"><span data-icon="power"></span>關閉</button>
+    </div>
   </header>
-
-  <div id="banner" hidden>
-    <span id="reply"></span>
-    <span class="actions">
-      <button id="showPrev">看修改前</button>
-      <button id="revert">退回上一版</button>
-      <button id="closeBanner">知道了</button>
-    </span>
-  </div>
 
   <main>
     <nav id="thumbs" aria-label="投影片列表"></nav>
+    <div id="resizeLeft" class="resizer" role="separator" aria-orientation="vertical" title="拖曳調整寬度，雙擊恢復"></div>
+    <div id="resizeRight" class="resizer" role="separator" aria-orientation="vertical" title="拖曳調整寬度，雙擊恢復"></div>
 
     <section id="slideArea">
       <div class="bar">
-        <button id="prevSlide" aria-label="上一頁">‹</button>
-        <span id="slideNo"></span>
-        <button id="nextSlide" aria-label="下一頁">›</button>
-        <span class="hint">點一段文字或圖片，也可以拖一個框</span>
+        <div class="pager">
+          <button id="prevSlide" class="icon" aria-label="上一頁" title="上一頁（←）"><span data-icon="left"></span></button>
+          <span id="slideNo"></span>
+          <button id="nextSlide" class="icon" aria-label="下一頁" title="下一頁（→）"><span data-icon="right"></span></button>
+        </div>
+        <div class="slideTools">
+          <button id="showPrev" class="toggle" hidden title="切換修改前／修改後"><span>修改前</span><span>修改後</span></button>
+          <button id="revert" class="ghost danger" hidden title="把最近一次修改還原"><span data-icon="undo"></span>退回上一版</button>
+        </div>
       </div>
       <div id="stage">
         <img id="slideImg" alt="投影片" draggable="false">
         <div id="overlay"></div>
+        <div id="prevBadge" hidden>修改前</div>
       </div>
     </section>
 
     <aside>
-      <div id="selection"></div>
-      <textarea id="comment" rows="3" placeholder="哪裡覺得不好？打字或按「說話」"></textarea>
-      <div id="tags"></div>
-      <div class="row">
-        <button id="mic">🎤 說話</button>
-        <button id="add">加入意見</button>
+      <section id="changes" class="card changesCard" hidden>
+        <div class="cardHead">
+          <span class="cardTitle green"><span data-icon="check"></span>剛改好</span>
+          <span id="changeStats" class="stats"></span>
+          <button id="closeChanges" class="icon" title="收起（綠框也會隱藏）"><span data-icon="close"></span></button>
+        </div>
+        <div id="changeKinds" class="kinds"></div>
+        <p id="changeReply" class="reply"></p>
+        <ol id="changeList"></ol>
+      </section>
+      <button id="openChanges" class="reopen" hidden></button>
+
+      <section id="composer" class="card composer">
+        <div class="modes" role="tablist">
+          <button id="modeDetail" class="on" role="tab" title="點投影片上的某一處，針對那裡給意見"><span data-icon="pointer"></span>精修</button>
+          <button id="modeGlobal" role="tab" title="說想達成的目標，Claude 看完整份（或指定範圍）再一起改"><span data-icon="flow"></span>整體方向</button>
+        </div>
+        <div id="selection"></div>
+        <div id="scopes" class="scopes" hidden></div>
+        <textarea id="comment" rows="3" placeholder="寫下意見…（Ctrl + Enter 加入）"></textarea>
+        <div id="tags"></div>
+        <div class="row">
+          <button id="mic"><span data-icon="mic"></span>說話</button>
+          <button id="add" class="primary soft" title="Ctrl + Enter"><span data-icon="plus"></span>加入意見</button>
+        </div>
+        <div id="micMsg" class="msg" role="status"></div>
+      </section>
+
+      <section id="queue" class="card" hidden>
+        <div class="cardHead">
+          <span class="cardTitle"><span data-icon="inbox"></span>待送出</span>
+          <span id="queueCount" class="count"></span>
+        </div>
+        <ol id="list"></ol>
+      </section>
+
+      <div class="sendBar">
+        <button id="send" class="primary" disabled><span data-icon="send"></span><span id="sendText">送出</span></button>
       </div>
-      <div id="micMsg" class="msg" role="status"></div>
-      <ol id="list"></ol>
-      <button id="send" class="primary">送出</button>
-      <div id="sendMsg" class="msg" role="status"></div>
     </aside>
 
-    <section id="notesArea">
-      <div class="bar">
-        <strong>講稿</strong>
-        <span class="hint">點一句，或反白幾個字</span>
-        <button id="editNotes">直接修改</button>
+    <section id="notesArea" class="card">
+      <div class="cardHead">
+        <span class="cardTitle"><span data-icon="notes"></span>講稿</span>
+        <button id="editNotes" class="ghost small"><span data-icon="edit" data-size="14"></span>直接修改</button>
       </div>
       <div id="notes"></div>
       <div id="notesEditor" hidden>
@@ -70,6 +103,7 @@
     </section>
   </main>
 
+  <div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" hidden></button></div>
   <script src="app.js"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import config, edit, profile
+from . import config, edit, profile, structure
 from .deck import active_deck, open_deck
 from .plugins import Plugins
 from .wait import CLOSED, HEARTBEAT
@@ -27,6 +27,7 @@ STATIC = {
 }
 MAX_BODY = 40 * 1024 * 1024
 deck_lock = threading.Lock()
+STRUCTURE_CACHE = {}      # parts/sections of the open deck, rebuilt when the version changes
 plugins = None
 
 
@@ -52,6 +53,7 @@ def current_state():
         height=geometry.get("height"),
         changed=saved.get("changed", []),
         reply=saved.get("reply", ""),
+        changes=saved.get("changes", []),
         canRevert=bool(saved.get("history")),
         pending=statuses.count("new"),
         inProgress=statuses.count("read"),
@@ -97,6 +99,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_bytes((WEB / name).read_bytes(), content_type)
         if path == "/api/state":
             return self.send_json(current_state())
+        if path == "/api/structure":
+            deck = active_deck()
+            if deck is None:
+                return self.send_json({"parts": []})
+            key = (str(deck.working), deck.state.get("version"))
+            if STRUCTURE_CACHE.get("key") != key:
+                try:
+                    STRUCTURE_CACHE.update(key=key, data=structure.structure(deck.working))
+                except Exception as exc:       # a damaged or locked file should not break the page
+                    traceback.print_exc()
+                    return self.send_json({"parts": [], "error": str(exc)})
+            return self.send_json(STRUCTURE_CACHE["data"])
         match = re.fullmatch(r"/(api/slide|img|prev)/(\d+)", path)
         deck = active_deck()
         if not match or deck is None:
@@ -149,6 +163,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "沒有意見可以送出"}, 400)
                 number = deck.add_submission(annotations)
                 profile.record_comments(deck, annotations)
+                with deck_lock:     # the marks of the last edit are no longer needed on screen
+                    state = deck.state      # a new round starts with the next edit
+                    if state.get("changes") or state.get("round"):
+                        state["changes"], state["round"] = [], None
+                        deck.save_state(state)
                 return self.send_json({"id": number, "listening": listening()})
             with deck_lock:
                 if url.path == "/api/edit":
@@ -158,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif url.path == "/api/reload":
                     edit.reload_external(deck)
                     state = deck.state
-                    state.update(version=state["version"] + 1, changed=[], reply="")
+                    state.update(version=state["version"] + 1, changed=[], reply="", changes=[], round=None)
                     deck.save_state(state)
                 else:
                     return self.send_json({"error": "not found"}, 404)

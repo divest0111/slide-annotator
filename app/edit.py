@@ -238,8 +238,11 @@ def snapshot(deck, slides):
     state = deck.state
     name = f"v{state['version']:04d}.pptx"
     shutil.copyfile(deck.working, deck.history_dir / name)
+    # Within one round (one 送出 → several saves by Claude) "修改前" stays the state
+    # before the round, so a slide already changed in this round keeps its first image.
+    kept = set(state["round"]["slides"]) if state.get("round") else set()
     for n in slides:
-        if deck.image(n).exists():
+        if n not in kept and deck.image(n).exists():
             shutil.copyfile(deck.image(n), deck.image(n, previous=True))
     state["history"].append({"file": name, "slides": sorted(slides)})
     deck.save_state(state)
@@ -253,12 +256,27 @@ def finish(deck, slides, reply, by_user=False):
     state["reply"] = reply
     if state["history"]:
         state["history"][-1]["reply"] = reply
-    deck.save_state(state)
     if state["history"]:
         before = deck.history_dir / state["history"][-1]["file"]
+        changes = profile.change_list(before, deck.working, slides)
+        # Shown in the annotator: everything Claude changed in this round, against the
+        # file as it was when the round began (Claude may save several times per round).
+        if by_user:
+            state["changes"], state["round"] = [], None
+        else:
+            round_ = state.get("round") or {"file": state["history"][-1]["file"], "slides": []}
+            round_["slides"] = sorted(set(round_["slides"]) | set(slides))
+            state["round"] = round_
+            state["changes"] = (changes if round_["file"] == state["history"][-1]["file"] else
+                                profile.change_list(deck.history_dir / round_["file"], deck.working, round_["slides"]))
+        deck.save_state(state)
+        deck.remember({"by": "user" if by_user else "claude", "reply": reply, "changes": changes})
         profile.record_changes(deck, before, slides,
                                "你直接修改" if by_user else "Claude 修改",
-                               "" if by_user else reply, counts=by_user)
+                               "" if by_user else reply, counts=by_user, changes=changes)
+    else:
+        state["changes"] = []
+        deck.save_state(state)
     if by_user:
         return
     for path, sub in deck.submissions():
@@ -275,7 +293,10 @@ def reload_external(deck):
         shutil.copyfile(deck.last_seen, before)
     deck.render()
     if before:
-        profile.record_changes(deck, before, None, "你在 PowerPoint 裡改的", counts=True)
+        changes = profile.change_list(before, deck.working)
+        profile.record_changes(deck, before, None, "你在 PowerPoint 裡改的", counts=True, changes=changes)
+        if changes:
+            deck.remember({"by": "user", "reply": "在 PowerPoint 裡改的", "changes": changes})
         before.unlink()
 
 
@@ -340,6 +361,8 @@ def revert(deck):
     state["version"] += 1
     state["changed"] = slides
     state["reply"] = "已退回上一版。"
+    state["changes"], state["round"] = [], None
     deck.save_state(state)
     profile.record_revert(deck, slides, last.get("reply", ""))
+    deck.remember({"by": "revert", "reply": last.get("reply", ""), "slides": slides})
     return slides
