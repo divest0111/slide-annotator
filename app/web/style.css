@@ -614,3 +614,6 @@ button.primary.soft:active:not(:disabled) { transform: scale(.98); }
 .scope.on { color: var(--accent-ink); background: var(--accent-soft) !important; border-color: rgba(61, 90, 254, .35) !important;
   box-shadow: 0 0 0 3px var(--accent-soft) !important; }
 .scope.on small { color: var(--accent-ink); opacity: .7; }
+.askStructure { display: flex; align-items: center; gap: 8px; }
+.askStructure button { color: var(--accent-ink); border: 1px dashed rgba(61, 90, 254, .35) !important; border-radius: 999px; padding: 3px 11px; }
+.askStructure button:disabled { opacity: .7; }

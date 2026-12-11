@@ -52,6 +52,21 @@
 3. 照 slide-style.md 改。結構性的修改（插入新頁、畫流程圖）用 `--snapshot` + python-pptx，再 `--refresh`。
 4. 不用等累積十則意見才整理；整體方向本身就是一次全份審視。
 
+## 整理章節
+
+標註台的「整體方向」用簡報自己的大綱（大段 → 小節）選範圍，平常由程式從 PowerPoint 章節或 Outline 頁抓。
+抓不到時，使用者會按「讓 Claude 整理章節」，回報出現「整理章節」：
+
+1. `.venv\Scripts\python -X utf8 -m app.outline` 看整份大綱（約 3,000–4,000 token，不要逐頁看圖）。
+2. 照 group meeting 的段落（Introduction、Preliminary、Problem Formulation、Algorithm、Experimental Result、Conclusion…，
+   以簡報實際內容為準）分大段，Algorithm 這類長段再分小節。封面、Thanks 可以不放。名稱用英文，跟投影片一致。
+3. 寫到 `workspace/structure.json`：
+   `{"parts": [{"name": "Algorithm", "range": [12, 27], "children": [{"name": "Overview", "range": [12, 13]}]}]}`
+   小節的範圍要在大段裡面；頁碼從 1 起算。
+4. `.venv\Scripts\python -X utf8 -m app.structure set workspace/structure.json`（會檢查範圍，存在這份簡報的工作資料夾）。
+   之後只要沒有增刪投影片就一直沿用；標註台會自動換成新的章節。
+5. 用一句話回報分了哪些大段，然後照常重新執行 `app.wait`。
+
 ## 改之前看過去的修改
 
 回報會附「第 N 頁以前的修改」（來自 `memory.jsonl`，每頁最多 3 筆）。

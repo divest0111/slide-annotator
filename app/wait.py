@@ -86,6 +86,10 @@ def report(deck, submission):
     for i, a in enumerate(submission["annotations"], start=1):
         target = a["target"]
         head = f"#{i} 第{a['slide']}頁｜"
+        if target == "structure":
+            lines.append(f"#{i} 整理章節：程式從這份簡報抓不到大綱（沒有 PowerPoint 章節，也沒有 Outline 頁）。")
+            lines.append("   照 CLAUDE.md「整理章節」：看 app.outline，寫 JSON，再執行 app.structure set。不用改投影片。")
+            continue
         if target == "deck":
             if a.get("scopes"):
                 scope = "、".join(structure.describe(s) for s in a["scopes"])
@@ -132,7 +136,8 @@ def report(deck, submission):
     guides = [p for p in (profile.style_path(), profile.deck_summary_path(deck)) if p.exists()]
     if guides:
         lines.append("改之前先讀：" + "、".join(str(p.relative_to(config.ROOT)) for p in guides))
-    lines.append("改完後執行：.venv\\Scripts\\python -m app.apply <ops.json> --reply \"改了什麼\"")
+    if any(a["target"] != "structure" for a in submission["annotations"]):
+        lines.append("改完後執行：.venv\\Scripts\\python -m app.apply <ops.json> --reply \"改了什麼\"")
     pending = profile.load_state()["pending"]
     if pending >= profile.THRESHOLD:
         lines.append(f"已累積 {pending} 則新紀錄：改完後整理風格（步驟見 CLAUDE.md「整理風格」）")

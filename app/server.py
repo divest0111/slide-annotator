@@ -38,6 +38,12 @@ def listening():
         return False
 
 
+def structure_stamp(deck):
+    """Changes when Claude saves an outline for the deck, so the page reloads it."""
+    path = deck.folder / structure.CACHE_NAME
+    return path.stat().st_mtime if path.exists() else 0
+
+
 def current_state():
     state = {"deck": None, "features": plugins.status, "listening": listening()}
     deck = active_deck()
@@ -54,6 +60,7 @@ def current_state():
         changed=saved.get("changed", []),
         reply=saved.get("reply", ""),
         changes=saved.get("changes", []),
+        structureStamp=structure_stamp(deck),
         canRevert=bool(saved.get("history")),
         pending=statuses.count("new"),
         inProgress=statuses.count("read"),
@@ -103,10 +110,10 @@ class Handler(BaseHTTPRequestHandler):
             deck = active_deck()
             if deck is None:
                 return self.send_json({"parts": []})
-            key = (str(deck.working), deck.state.get("version"))
+            key = (str(deck.working), deck.state.get("version"), structure_stamp(deck))
             if STRUCTURE_CACHE.get("key") != key:
                 try:
-                    STRUCTURE_CACHE.update(key=key, data=structure.structure(deck.working))
+                    STRUCTURE_CACHE.update(key=key, data=structure.structure(deck.working, deck.folder))
                 except Exception as exc:       # a damaged or locked file should not break the page
                     traceback.print_exc()
                     return self.send_json({"parts": [], "error": str(exc)})
@@ -157,6 +164,10 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/record/cancel":
                 plugins.cancel_recording()
                 return self.send_json({"ok": True})
+            if url.path == "/api/structure/request":
+                # The program found no outline: ask Claude to read the deck and write one.
+                deck.add_submission([{"target": "structure", "slide": 0, "comment": "請整理這份簡報的章節"}])
+                return self.send_json({"listening": listening()})
             if url.path == "/api/submit":
                 annotations = json.loads(body)["annotations"]
                 if not annotations:

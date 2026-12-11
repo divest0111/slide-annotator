@@ -197,6 +197,8 @@ async function poll() {
       current = 1;
       seenVersion = null;
     }
+    // Claude saved an outline for this deck: refresh the part picker.
+    if (mode === "global" && structure && structureVersion !== structureKey()) loadStructure();
     if (server.version !== seenVersion) {
       const isUpdate = seenVersion !== null;
       seenVersion = server.version;
@@ -1034,12 +1036,19 @@ let structure = null;          // {parts: [{name, range, children: [{name, range
 let structureVersion = null;
 const pickedKeys = new Set();  // "2" = a whole part, "2.1" = one section
 
+let structureAsked = false;     // the user asked Claude to work out the parts
+const structureKey = () => `${server.version}:${server.structureStamp || 0}`;
+
 async function loadStructure() {
-  if (structure && structureVersion === server.version) return drawScopes();
+  if (structure && structureVersion === structureKey()) return drawScopes();
   try {
     structure = await (await fetch("/api/structure")).json();
     if (structureVersion !== null) pickedKeys.clear();   // the outline may have changed
-    structureVersion = server.version;
+    if (structure.source === "claude" && structureAsked) {
+      structureAsked = false;
+      toast("Claude 整理好章節了");
+    }
+    structureVersion = structureKey();
   } catch (error) {
     structure = { parts: [] };
   }
@@ -1074,6 +1083,26 @@ function drawScopes() {
   all.append(svg("pages", 13), el("span", "", "整份簡報"));
   all.onclick = () => { pickedKeys.clear(); drawScopes(); };
   box.append(all);
+  if (structure && structure.source === "titles") {
+    // No sections and no Outline slides: offer to let Claude read the deck once.
+    const ask = el("div", "askStructure");
+    const button = el("button", "ghost small");
+    button.append(svg("flow", 14), document.createTextNode(structureAsked ? "Claude 整理中…" : "讓 Claude 整理章節"));
+    button.disabled = structureAsked;
+    button.title = "這份簡報沒有可辨識的大綱，下面先依標題分組。按這裡讓 Claude 讀一次大綱，分成大段與小節（之後會記住）。";
+    button.onclick = async () => {
+      try {
+        const result = await post("/api/structure/request");
+        structureAsked = true;
+        drawScopes();
+        toast(result.listening ? "已請 Claude 整理章節" : "已送出。請到聊天室打「改」", false, 4000);
+      } catch (error) {
+        toast(error.message, true, 5000);
+      }
+    };
+    ask.append(button);
+    box.append(ask);
+  }
   parts.forEach((part, i) => {
     const group = el("div", "scopeGroup");
     const head = scopeChip(part.name, String(i), part.range,
