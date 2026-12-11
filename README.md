@@ -76,6 +76,23 @@ powershell -ExecutionPolicy Bypass -File setup.ps1 -Voice none -Punctuation no
 **用完按右上角的「關閉標註台」**（按兩下確認）。忘了按也沒關係：你在別的聊天室打開標註台時，
 新的那個會自動接手，不用回去停掉舊的。
 
+### 自動模式：不用開聊天室
+
+```powershell
+powershell -ExecutionPolicy Bypass -File start.ps1 -Auto
+```
+
+按「送出」後，標註台會自己在背景執行 `claude -p` 修改簡報，改完畫面自動更新，不用開聊天室。
+
+- Claude 桌面 App 的登入和命令列的 `claude` 是分開的。第一次啟動時如果還沒登入，標註台會自己在**無痕視窗**開登入頁（不會沿用瀏覽器裡已登入的其他帳號），
+  選和 Claude 桌面 App 同一個、有付費方案的帳號，再把頁面給的代碼貼回標註台的視窗即可，不用手動打指令。
+- 每次送出都是一個新的 Claude Code 對話，只靠 `CLAUDE.md`、風格檔和修改紀錄接續，費用算在你的 Claude 用量裡。
+  單次花費上限預設 2 美元，可用 `app.server --auto-budget` 調整，`--auto-model sonnet` 可換較省的模型。
+- 背景沒有人能按「允許」，所以只放行讀檔、寫 `workspace/` 和執行 `.venv` 的 Python（`app/auto.py` 的 `ALLOWED_TOOLS`）。
+  能執行 Python 就等於能執行任意程式，這只是限制 Claude 會用的工具，不是沙盒。
+- 看不懂的意見不會猜著改，會在畫面上說明需要你補充什麼。執行紀錄在 `workspace/auto.log`。
+- 同時在聊天室說「打開標註台」的話，聊天室會接手接收意見，自動模式就停止。
+
 ### 只開介面
 
 ```powershell
@@ -95,6 +112,7 @@ powershell -ExecutionPolicy Bypass -File start.ps1 "D:\path\slides.pptx"
 | 加到清單 | `Ctrl + Enter` |
 | 自己改講稿（不花 token） | 講稿右邊的「直接修改」 |
 | 在 PowerPoint 改過檔案後 | 存檔、關閉，再按「重新讀取」 |
+| 換一份簡報 | 右上角「開啟簡報」：貼上路徑、按「瀏覽…」選檔，或點最近開過的 |
 
 ## 越改越懂你：三層紀錄
 

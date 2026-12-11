@@ -617,3 +617,22 @@ button.primary.soft:active:not(:disabled) { transform: scale(.98); }
 .askStructure { display: flex; align-items: center; gap: 8px; }
 .askStructure button { color: var(--accent-ink); border: 1px dashed rgba(61, 90, 254, .35) !important; border-radius: 999px; padding: 3px 11px; }
 .askStructure button:disabled { opacity: .7; }
+
+/* ---- open a deck ------------------------------------------------------------ */
+.openDlg { width: min(560px, calc(100vw - 32px)); padding: 18px; color: var(--text); background: var(--panel-solid);
+  border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow-lift); }
+.openDlg::backdrop { background: rgba(10, 10, 20, .38); backdrop-filter: blur(3px); }
+.openDlg .cardHead { justify-content: space-between; }
+.pathRow { display: flex; gap: 8px; }
+.pathRow input { flex: 1; min-width: 0; padding: 8px 11px; background: var(--sunken); border: 1px solid var(--line);
+  border-radius: var(--radius-s); outline: none; }
+.pathRow input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.recentTitle { margin: 14px 0 6px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+#recentList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow-y: auto; overflow-x: hidden; }
+.recentItem { width: 100%; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; background: transparent;
+  box-shadow: none; padding: 7px 10px; min-width: 0; }
+.recentItem strong { font-weight: 600; }
+.recentItem span { font-size: 12px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.openDlg .msg { min-height: 1.4em; margin: 14px 0 12px; color: var(--muted); }
+.openDlg .msg.error { color: var(--red); }
+.openDlg .row { justify-content: flex-end; }

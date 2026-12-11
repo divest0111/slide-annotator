@@ -164,23 +164,25 @@ def current_listener():
         return None
 
 
-def listen():
-    """Wait for comments. Only the most recently started listener receives them."""
+def listen(stop=None):
+    """Wait for comments. Only the most recently started listener receives them.
+
+    Returns (kind, text): kind is "report" (text = the report), "closed", "taken" or "stopped".
+    """
     me = f"{os.getpid()}-{time.time()}"
     write_json(LISTENER, me)
     try:
         while True:
+            if stop is not None and stop.is_set():
+                return "stopped", ""
             if CLOSED.exists():
-                print(CLOSED_MESSAGE)
-                return
+                return "closed", CLOSED_MESSAGE
             owner = current_listener()
             if owner is not None and owner != me:
-                print(TAKEN_OVER_MESSAGE)
-                return
+                return "taken", TAKEN_OVER_MESSAGE
             pending = take_pending()
             if pending:
-                print(pending)
-                return
+                return "report", pending
             HEARTBEAT.write_text(str(time.time()))
             time.sleep(1)
     finally:
@@ -197,7 +199,7 @@ def main():
     if args.now:
         print(take_pending() or "目前沒有新的意見。")
     else:
-        listen()
+        print(listen()[1])
 
 
 if __name__ == "__main__":
