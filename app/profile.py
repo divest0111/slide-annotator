@@ -209,6 +209,52 @@ def record_changes(deck, old_path, slides, source, reply="", counts=False, chang
     return len(changes)
 
 
+# ---- style rules handed to Claude every round --------------------------------
+def guide_version(path):
+    data = path.read_bytes()
+    stamp = time.strftime("%m/%d %H:%M", time.localtime(path.stat().st_mtime))
+    return hashlib.sha1(data).hexdigest()[:6], stamp
+
+
+def key_rules(text):
+    """The top-level rules the user asked for in person ([我]), one line each."""
+    return [line.strip() for line in text.splitlines()
+            if line.startswith("- ") and "[我]" in line]
+
+
+def style_briefing(deck):
+    """Lines for the wait report, so the rules are always the current file and
+    sit right next to the comments, however long the chat has become.
+
+    A file that changed since the last report is printed in full and marked as
+    replacing the earlier version. An unchanged one is printed as its key lines
+    plus its version, which is cheap enough to repeat every round."""
+    guides = [p for p in (style_path(), deck_summary_path(deck)) if p.exists()]
+    if not guides:
+        return []
+    state = load_state()
+    seen = state.setdefault("guides_seen", {})
+    lines = []
+    for path in guides:
+        rel = str(path.relative_to(config.ROOT))
+        digest, stamp = guide_version(path)
+        text = path.read_text(encoding="utf-8")
+        if seen.get(rel) != digest:
+            lines.append(f"【{rel} 有更新（版本 {digest}，{stamp}）：以下是完整新版，"
+                         f"取代這個對話之前讀到的版本】")
+            lines += ["   " + line for line in text.strip().splitlines()]
+            seen[rel] = digest
+        elif path == style_path():
+            lines.append(f"【{rel} 沒變（版本 {digest}，{stamp}）。重點如下；"
+                         f"這個對話還沒讀過全文的話先讀全文】")
+            lines += ["   " + line for line in key_rules(text)]
+        else:
+            lines.append(f"【{rel} 沒變（版本 {digest}，{stamp}）】")
+            lines += ["   " + line for line in text.strip().splitlines() if line.startswith("- ")]
+    save_state(state)
+    return lines
+
+
 # ---- summarising ------------------------------------------------------------
 def new_entries():
     if not log_path().exists():

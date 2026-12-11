@@ -133,9 +133,7 @@ def report(deck, submission):
         lines.append("有整體方向：先執行 .venv\\Scripts\\python -X utf8 -m app.outline [起 迄] 看大綱，"
                      "照 CLAUDE.md「整體方向」規劃再改。")
     lines += past_edits(deck, sorted({a["slide"] for a in submission["annotations"] if a["slide"]}))
-    guides = [p for p in (profile.style_path(), profile.deck_summary_path(deck)) if p.exists()]
-    if guides:
-        lines.append("改之前先讀：" + "、".join(str(p.relative_to(config.ROOT)) for p in guides))
+    lines += profile.style_briefing(deck)
     if any(a["target"] != "structure" for a in submission["annotations"]):
         lines.append("改完後執行：.venv\\Scripts\\python -m app.apply <ops.json> --reply \"改了什麼\"")
     pending = profile.load_state()["pending"]
