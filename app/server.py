@@ -5,6 +5,7 @@
 import argparse
 import json
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -26,6 +27,7 @@ STATIC = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
 }
 MAX_BODY = 40 * 1024 * 1024
+PICK_SCRIPT = Path(__file__).with_name("pick.ps1")
 deck_lock = threading.Lock()
 STRUCTURE_CACHE = {}      # parts/sections of the open deck, rebuilt when the version changes
 plugins = None
@@ -69,6 +71,28 @@ def current_state():
     return state
 
 
+def recent_decks(limit=8):
+    """Decks opened before, newest first, so they can be reopened with one click."""
+    found = []
+    for state_file in config.WORKSPACE.glob("*/state.json"):
+        try:
+            info = json.loads(state_file.read_text(encoding="utf-8-sig"))
+            source = Path(info["source"])
+            if source.is_file():
+                found.append((state_file.stat().st_mtime, {"name": source.name, "path": str(source)}))
+        except (OSError, ValueError, KeyError):
+            continue
+    found.sort(key=lambda item: item[0], reverse=True)
+    return [entry for _, entry in found[:limit]]
+
+
+def pick_file():
+    """Show the Windows file dialog on this machine. Returns the chosen path, or '' if cancelled."""
+    proc = subprocess.run(["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass",
+                           "-File", str(PICK_SCRIPT)], capture_output=True, timeout=600)
+    return proc.stdout.decode("utf-8", errors="replace").strip()
+
+
 def slide_hint(deck, n):
     """English words on the slide, passed to the speech model as vocabulary."""
     slide = deck.geometry["slides"].get(str(n), {})
@@ -106,6 +130,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_bytes((WEB / name).read_bytes(), content_type)
         if path == "/api/state":
             return self.send_json(current_state())
+        if path == "/api/recent":
+            return self.send_json({"decks": recent_decks()})
         if path == "/api/structure":
             deck = active_deck()
             if deck is None:
@@ -149,6 +175,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
+        if url.path == "/api/pick":
+            return self.send_json({"path": pick_file()})
+        if url.path == "/api/open":
+            try:
+                with deck_lock:
+                    deck = open_deck(json.loads(body)["path"].strip().strip('"'))
+                CLOSED.unlink(missing_ok=True)      # opening a deck means the annotator is in use again
+                return self.send_json({"ok": True, "deck": deck.working.name})
+            except (FileNotFoundError, KeyError, ValueError) as exc:
+                return self.send_json({"error": str(exc) or "請輸入 pptx 檔案的完整路徑"}, 400)
+            except Exception as exc:
+                traceback.print_exc()
+                return self.send_json({"error": str(exc)}, 500)
         deck = active_deck()
         if deck is None:
             return self.send_json({"error": "還沒有開啟簡報"}, 400)
@@ -208,6 +247,10 @@ def main():
     parser.add_argument("--deck")
     parser.add_argument("--port", type=int, default=cfg["port"])
     parser.add_argument("--browser", action="store_true", help="open the page in the default browser")
+    parser.add_argument("--auto", action="store_true",
+                        help="run Claude Code in the background for every submission (see app/auto.py)")
+    parser.add_argument("--auto-model", help="model for --auto, e.g. sonnet")
+    parser.add_argument("--auto-budget", type=float, help="most US dollars one --auto run may spend")
     args = parser.parse_args()
     config.WORKSPACE.mkdir(exist_ok=True)
     CLOSED.unlink(missing_ok=True)
@@ -215,6 +258,10 @@ def main():
         open_deck(args.deck)
     plugins = Plugins(cfg)
     plugins.load_in_background()
+    if args.auto:
+        from . import auto
+        threading.Thread(target=auto.run, daemon=True, kwargs={
+            "model": args.auto_model, "budget": args.auto_budget or auto.DEFAULT_BUDGET}).start()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"標註台：http://127.0.0.1:{args.port}", flush=True)
     if args.browser:

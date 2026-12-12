@@ -33,6 +33,7 @@ const ICONS = {
   pages: '<path d="M15 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7Z"/><path d="M4 7v13a2 2 0 0 0 2 2h10"/>',
   region: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
   shape: '<rect x="3" y="3" width="18" height="18" rx="2"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   slide: '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
   reload: '<path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/>',
   power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>',
@@ -190,7 +191,7 @@ async function poll() {
     const deckChanged = next.deck !== server.deck;
     server = next;
     updateHeader();
-    if (!server.deck) return;
+    if (!server.deck) return askForDeckWhenEmpty();
     if (deckChanged) {
       items = JSON.parse(localStorage.getItem(storeKey()) || "[]");
       editingIndex = null;
@@ -1249,5 +1250,86 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "ArrowRight") showSlide(current + 1);
   }
 });
+
+// ---- open a deck ----------------------------------------------------------
+const openDialog = $("openDialog");
+
+async function showRecent() {
+  try {
+    const { decks } = await (await fetch("/api/recent")).json();
+    const list = $("recentList");
+    list.replaceChildren();
+    for (const deck of decks) {
+      const item = el("li");
+      const button = el("button", "recentItem");
+      button.type = "button";
+      button.append(el("strong", "", deck.name), el("span", "", deck.path));
+      button.onclick = () => { $("openPath").value = deck.path; $("openForm").requestSubmit(); };
+      item.append(button);
+      list.append(item);
+    }
+    $("recentBox").hidden = decks.length === 0;
+  } catch (error) {
+    $("recentBox").hidden = true;
+  }
+}
+
+function openDeckDialog() {
+  $("openMsg").textContent = "";
+  $("openMsg").classList.remove("error");
+  if (!openDialog.open) openDialog.showModal();
+  showRecent();
+  $("openPath").focus();
+}
+$("openDeck").onclick = openDeckDialog;
+$("openClose").onclick = () => openDialog.close();
+
+$("browse").onclick = async () => {
+  const button = $("browse");
+  button.disabled = true;
+  $("openMsg").textContent = "請在跳出的視窗選擇簡報…";
+  try {
+    const { path } = await post("/api/pick");
+    if (path) $("openPath").value = path;
+    $("openMsg").textContent = "";
+  } catch (error) {
+    $("openMsg").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
+$("openForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const path = $("openPath").value.trim().replace(/^"|"$/g, "");
+  if (!path) {
+    $("openMsg").textContent = "請先選擇或貼上 pptx 路徑。";
+    return;
+  }
+  const go = $("openGo");
+  go.disabled = true;
+  $("openMsg").classList.remove("error");
+  $("openMsg").textContent = "正在用 PowerPoint 轉成圖片，簡報越長越久，請稍候…";
+  try {
+    const result = await post("/api/open", { path });
+    openDialog.close();
+    toast(`已開啟 ${result.deck}`);
+    await poll();
+  } catch (error) {
+    $("openMsg").classList.add("error");
+    $("openMsg").textContent = error.message;
+  } finally {
+    go.disabled = false;
+  }
+};
+
+// With no deck open the page is empty, so ask for one right away (once).
+let askedForDeck = false;
+const askForDeckWhenEmpty = () => {
+  if (!askedForDeck && server && !server.deck && !closed) {
+    askedForDeck = true;
+    openDeckDialog();
+  }
+};
 
 poll();
