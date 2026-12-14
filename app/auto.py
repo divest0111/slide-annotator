@@ -1,0 +1,176 @@
+"""Auto mode: when the user presses 送出, run Claude Code in the background to make the edit.
+
+Without it a chat session has to be open and waiting (see CLAUDE.md). With it the annotator
+does the waiting itself and starts a one-shot `claude -p` for every submission:
+
+  python -m app.server --auto        (start.ps1 -Auto)
+
+Each run is a fresh Claude Code session in this folder. It reads CLAUDE.md, the style files and
+the report, and has no memory of earlier runs except what those files and memory.jsonl hold.
+It costs usage like any other Claude Code session; --max-budget-usd caps one run.
+
+Permissions: nobody can click "allow" in the background, so --permission-mode dontAsk refuses
+everything that is not listed in ALLOWED_TOOLS. Note that "run the venv's python" is still
+"run any Python code", so this limits what Claude reaches for, it is not a sandbox.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+from . import config, wait
+from .deck import active_deck
+
+DEFAULT_BUDGET = 2.0        # US dollars per run
+TIMEOUT = 20 * 60           # seconds per run
+LOG = config.WORKSPACE / "auto.log"
+PRIVATE_BROWSER = config.ROOT / "app" / "open_private.cmd"
+
+# Only these tools exist for the background run. PowerShell is left out on purpose: its prefix
+# rules do not match the venv command, and Claude would try it first on Windows.
+TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]
+
+ALLOWED_TOOLS = [
+    "Read", "Glob", "Grep",
+    "Edit(workspace/**)",             # also covers writing new files there
+    "Bash(.venv/Scripts/python:*)", "Bash(.venv\\Scripts\\python:*)",
+]
+
+PROMPT = """標註台（自動模式）收到使用者按下「送出」的意見。照 CLAUDE.md「收到意見後」處理：
+
+- 先讀報告裡「改之前先讀」列出的風格檔，再把操作寫成 workspace/ops.json，用 app.apply 執行並附 --reply。
+- 自動模式由外層程式負責等待下一則意見：不要執行 app.wait，不要啟動標註台，不要開瀏覽器。
+- 只改使用者指到的地方，不要執行和簡報無關的指令。
+- 指令一律用 Bash，而且要直接以 `.venv/Scripts/python -X utf8 -m ...` 開頭：不要在前面加 cd，
+  不要用 && 或 ; 串接多個指令。其他形式的指令會被權限擋下。
+- 意見真的看不出意思時不要猜著改，也不用執行 app.apply：用一兩句話說明你需要使用者補充什麼。
+
+--- 使用者的意見 ---
+"""
+
+
+def log(text):
+    config.WORKSPACE.mkdir(exist_ok=True)
+    with open(LOG, "a", encoding="utf-8", newline="\n") as f:
+        f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {text}\n")
+
+
+def say(text):
+    print(f"[自動模式] {text}", flush=True)
+    log(text)
+
+
+def logged_in(exe):
+    """The command line `claude` has its own login, separate from the desktop app's."""
+    try:
+        done = subprocess.run([exe, "auth", "status"], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=30)
+        return bool(json.loads(done.stdout).get("loggedIn"))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def ensure_login(exe):
+    """Log in through the browser if needed, so the user never has to type a command."""
+    if logged_in(exe):
+        return True
+    say("命令列的 claude 還沒登入（桌面 App 的登入不通用），正在開啟瀏覽器。")
+    say("登入頁會開在無痕視窗，請選你平常用 Claude 桌面 App 的那個帳號（要有付費方案）。"
+        "登入後頁面會給一串代碼，貼回這個視窗按 Enter。")
+    try:        # inherits this console: if the browser cannot call back, the code can be pasted here
+        # A private window: the browser's usual window may already be signed in to another account.
+        env = {**os.environ, "BROWSER": str(PRIVATE_BROWSER)}
+        subprocess.run([exe, "auth", "login"], timeout=10 * 60, env=env)
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"claude auth login failed: {exc}")
+    return logged_in(exe)
+
+
+def run_claude(exe, report, model, budget):
+    command = [exe, "-p", "--permission-mode", "dontAsk", "--max-budget-usd", str(budget),
+               "--tools", *TOOLS, "--allowedTools", *ALLOWED_TOOLS]
+    if model:
+        command += ["--model", model]
+    # The prompt goes through stdin: a long report would not survive a command line.
+    return subprocess.run(command, input=PROMPT + report, cwd=config.ROOT, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT)
+
+
+def settle(deck, version_before, note):
+    """Close what Claude left half-done so the page does not say 修改中 forever."""
+    state = deck.state
+    for path, sub in deck.submissions():
+        if sub["status"] == "read":
+            sub["status"] = "done"
+            wait.write_json(path, sub)
+    if state.get("version") == version_before and note:     # Claude changed nothing: show why
+        state["reply"] = note
+        state["changed"], state["changes"] = [], []
+        state["version"] += 1
+        deck.save_state(state)
+
+
+def handle(exe, report, model, budget):
+    deck = active_deck()
+    version_before = deck.state.get("version") if deck else None
+    started = time.time()
+    say("收到意見，交給 Claude 處理…")
+    log("report:\n" + report)
+    try:
+        done = run_claude(exe, report, model, budget)
+        answer = (done.stdout or "").strip()
+        if done.returncode != 0 and "Not logged in" in answer:
+            log("claude is not logged in")
+            note = "自動修改沒辦法執行：命令列的 claude 登入已失效。關掉標註台重開一次就會重新登入。"
+        elif done.returncode != 0:
+            detail = (done.stderr or answer)[-300:].strip()
+            log(f"claude exit {done.returncode}\nstdout:\n{done.stdout}\nstderr:\n{done.stderr}")
+            note = f"自動修改失敗（{detail or '沒有錯誤訊息'}）。詳見 workspace/auto.log"
+        else:
+            log("claude answer:\n" + answer)
+            note = answer[:300]
+    except subprocess.TimeoutExpired:
+        note = "自動修改超過時間限制，已中止。"
+        log(note)
+    except OSError as exc:
+        note = f"沒辦法啟動 claude：{exc}"
+        log(note)
+    if deck:
+        settle(deck, version_before, note)
+    say(f"處理完畢（{time.time() - started:.0f} 秒）：{note[:80]}")
+
+
+def run(model=None, budget=DEFAULT_BUDGET, stop=None):
+    """Wait for submissions forever. Returns when the annotator is closed or another listener takes over."""
+    exe = shutil.which("claude")
+    if exe is None:
+        say("找不到 claude 指令，自動模式沒有啟動。請先安裝 Claude Code，或改用聊天室。")
+        return
+    if not ensure_login(exe):
+        say("沒有登入成功，自動模式沒有啟動。關掉標註台重開一次，或改用聊天室。")
+        return
+    say("已啟動：按「送出」後會自動交給 Claude 修改。")
+    while True:
+        kind, text = wait.listen(stop)
+        if kind != "report":
+            if text:
+                say(text)
+            return
+        handle(exe, text, model, budget)
+
+
+def main():
+    import argparse
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Run Claude on every submission (the annotator must be running).")
+    parser.add_argument("--model")
+    parser.add_argument("--budget", type=float, default=DEFAULT_BUDGET)
+    args = parser.parse_args()
+    config.WORKSPACE.mkdir(exist_ok=True)
+    run(args.model, args.budget)
+
+
+if __name__ == "__main__":
+    main()

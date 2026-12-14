@@ -16,6 +16,7 @@
     <span id="status" class="pill" role="status"><i></i><span id="statusText"></span></span>
     <div class="headActions">
       <button id="theme" class="icon" title="切換淺色／深色"></button>
+      <button id="openDeck" class="ghost" title="選一份 pptx 開始標註"><span data-icon="folder"></span>開啟簡報</button>
       <button id="reload" class="ghost" title="在 PowerPoint 改過並存檔後按這裡"><span data-icon="reload"></span>重新讀取</button>
       <button id="shutdown" class="ghost" title="停止接收意見並關掉程式"><span data-icon="power"></span>關閉</button>
     </div>
@@ -102,6 +103,27 @@
       </div>
     </section>
   </main>
+
+  <dialog id="openDialog" class="openDlg">
+    <form method="dialog" id="openForm">
+      <div class="cardHead">
+        <span class="cardTitle"><span data-icon="folder"></span>開啟簡報</span>
+        <button type="button" id="openClose" class="icon" aria-label="關閉"><span data-icon="close"></span></button>
+      </div>
+      <div class="pathRow">
+        <input id="openPath" type="text" spellcheck="false" placeholder="貼上 pptx 的完整路徑，或按「瀏覽」">
+        <button type="button" id="browse"><span data-icon="folder"></span>瀏覽…</button>
+      </div>
+      <div id="recentBox" hidden>
+        <div class="recentTitle">最近開過</div>
+        <ul id="recentList"></ul>
+      </div>
+      <p id="openMsg" class="msg" role="status"></p>
+      <div class="row">
+        <button type="submit" id="openGo" class="primary">開啟</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" hidden></button></div>
   <script src="app.js"></script>
