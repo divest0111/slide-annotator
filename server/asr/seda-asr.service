@@ -1,0 +1,22 @@
+[Unit]
+Description=SEDA Lab speech recognition service (slide-annotator)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=sedaasr
+Group=sedaasr
+WorkingDirectory=/opt/seda-asr/app
+EnvironmentFile=/opt/seda-asr/etc/seda-asr.conf
+ExecStart=/opt/seda-asr/venv/bin/python /opt/seda-asr/app/server.py
+Restart=on-failure
+RestartSec=10
+# The service only needs its own folder and the GPUs.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

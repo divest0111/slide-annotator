@@ -1,0 +1,24 @@
+# /opt/seda-asr/etc/seda-asr.conf  (read by systemd, not a shell script)
+# Listen on the internal network card only (put that card's address here), never on all
+# of them if the server has no firewall of its own.
+SEDA_ASR_BIND=192.0.2.10
+SEDA_ASR_PORT=8642
+# Kill a model's process, and so free its GPU memory, after this many seconds without use.
+SEDA_ASR_IDLE_SECONDS=1800
+SEDA_ASR_DEFAULT_MODEL=qwen
+# Reverse proxies whose X-Real-IP header is believed (the lab web server), comma separated.
+SEDA_ASR_TRUSTED_PROXIES=192.0.2.20
+# Read the model files into memory at start, so the first load after a reboot is fast.
+SEDA_ASR_PRELOAD=1
+
+HOME=/opt/seda-asr/var
+HF_HOME=/opt/seda-asr/var/hf
+HF_HUB_OFFLINE=1
+TRANSFORMERS_OFFLINE=1
+NUMBA_CACHE_DIR=/opt/seda-asr/var/numba
+PYTHONUNBUFFERED=1
+# Keep library chatter out of the log.
+PYTHONWARNINGS=ignore
+TRANSFORMERS_VERBOSITY=error
+TQDM_DISABLE=1
+HF_HUB_DISABLE_PROGRESS_BARS=1
