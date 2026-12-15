@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -76,16 +77,11 @@ class Deck:
         snapshot = self.folder / "render_input.pptx"
         shutil.copyfile(self.working, snapshot)
         mtime = self.working.stat().st_mtime
-        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
-                   "-File", str(RENDER_SCRIPT), "-Deck", str(snapshot),
-                   "-OutDir", str(self.render_dir)]
-        if slides:
-            command += ["-Slides", ",".join(str(n) for n in sorted(slides))]
-        proc = subprocess.run(command, capture_output=True, timeout=600)
+        if sys.platform == "darwin":
+            render_mac(snapshot, self.render_dir, slides)
+        else:
+            render_windows(snapshot, self.render_dir, slides)
         part_path = self.render_dir / "geometry_part.json"
-        if proc.returncode != 0 or not part_path.exists():
-            message = proc.stderr.decode(errors="replace")[-1500:]
-            raise RuntimeError(f"PowerPoint rendering failed:\n{message}")
         part = read_json(part_path)
         part_path.unlink()
 
@@ -141,6 +137,25 @@ class Deck:
                    {"id": number, "status": "new", "created": time.time(),
                     "annotations": annotations})
         return number
+
+
+def render_windows(snapshot, out_dir, slides):
+    command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+               "-File", str(RENDER_SCRIPT), "-Deck", str(snapshot), "-OutDir", str(out_dir)]
+    if slides:
+        command += ["-Slides", ",".join(str(n) for n in sorted(slides))]
+    proc = subprocess.run(command, capture_output=True, timeout=600)
+    if proc.returncode != 0 or not (out_dir / "geometry_part.json").exists():
+        message = proc.stderr.decode(errors="replace")[-1500:]
+        raise RuntimeError(f"PowerPoint rendering failed:\n{message}")
+
+
+def render_mac(snapshot, out_dir, slides):
+    from .mac import powerpoint
+    try:
+        powerpoint.render(snapshot, out_dir, slides)
+    except powerpoint.PowerPointError as exc:
+        raise RuntimeError(f"PowerPoint rendering failed:\n{str(exc)[-1500:]}") from None
 
 
 def notes_text(slide):

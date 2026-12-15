@@ -241,11 +241,18 @@ function updateHeader() {
   else setStatus("", "Claude 未連線");
 
   const voice = server.features ? server.features.voice : "off";
-  $("mic").hidden = voice === "off";
-  if (voice === "loading") $("micMsg").textContent = "語音模型載入中…";
-  else if (voice === "error") $("micMsg").textContent = "語音模型載入失敗，請看 Claude 的伺服器紀錄。";
-  else if ($("micMsg").textContent.startsWith("語音模型")) $("micMsg").textContent = "";
-  $("comment").title = voice === "off" ? "要用講的可以按 Win + H" : "";
+  $("mic").hidden = voice === "off" || voice === "offline";
+  // Greyed out until the speech model is loaded. A recording in progress can always be stopped.
+  $("mic").disabled = voice !== "ready" && recordingSlide === null;
+  $("mic").title = voice === "loading" ? "語音模型載入中，載入好就能用" : "";
+  if (recordingSlide === null) {
+    if (voice === "loading") $("micMsg").textContent = "語音模型載入中，請稍候…";
+    else if (voice === "error") $("micMsg").textContent = "語音模型載入失敗，請看 Claude 的伺服器紀錄。";
+    else if ($("micMsg").textContent.startsWith("語音模型")) $("micMsg").textContent = "";
+  }
+  const dictation = server.platform === "darwin" ? "按兩下 Fn（🌐）鍵開啟聽寫" : "按 Win + H";
+  $("comment").title = voice === "off" ? `要用講的可以${dictation}`
+    : voice === "offline" ? `連不上語音伺服器，連上後「說話」按鈕會自己出現。現在要用講的可以${dictation}` : "";
 }
 $("status").onclick = () => { if (server.stale) $("reload").click(); };
 
@@ -1162,7 +1169,9 @@ async function toggleMic() {
         $("micMsg").textContent = "";
         toast(`辨識完成（${result.seconds} 秒）`);
       } else {
-        $("micMsg").textContent = "沒有聽到聲音。請確認 Windows 的預設麥克風。";
+        $("micMsg").textContent = server.platform === "darwin"
+          ? "沒有聽到聲音。請確認「系統設定 > 隱私權與安全性 > 麥克風」允許了執行標註台的程式（例如終端機），以及「聲音 > 輸入」選對了麥克風。"
+          : "沒有聽到聲音。請確認 Windows 的預設麥克風。";
       }
     }
   } catch (error) {
@@ -1174,6 +1183,18 @@ async function toggleMic() {
   }
 }
 $("mic").onclick = toggleMic;
+
+// Tell the program the user is here. With a shared speech server this keeps the model loaded
+// while the page is in use, and loads it again after the server unloaded it for being idle.
+let lastWake = 0;
+function wakeVoice() {
+  const voice = server.features ? server.features.voice : "off";
+  if ((voice !== "ready" && voice !== "error") || Date.now() - lastWake < 60000) return;
+  lastWake = Date.now();
+  post("/api/voice/wake").catch(() => {});
+}
+document.addEventListener("pointerdown", wakeVoice, true);
+document.addEventListener("keydown", wakeVoice, true);
 
 // Closing or reloading the page releases the microphone.
 window.addEventListener("pagehide", () => {

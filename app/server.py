@@ -47,7 +47,8 @@ def structure_stamp(deck):
 
 
 def current_state():
-    state = {"deck": None, "features": plugins.status, "listening": listening()}
+    state = {"deck": None, "features": plugins.status, "listening": listening(),
+             "platform": sys.platform}
     deck = active_deck()
     if deck is None:
         return state
@@ -86,10 +87,22 @@ def recent_decks(limit=8):
     return [entry for _, entry in found[:limit]]
 
 
+PICK_MAC = """
+activate
+set chosen to choose file with prompt "選擇要標註的簡報（.pptx）" ¬
+    of type {"org.openxmlformats.presentationml.presentation", "pptx"}
+return POSIX path of chosen
+"""
+
+
 def pick_file():
-    """Show the Windows file dialog on this machine. Returns the chosen path, or '' if cancelled."""
-    proc = subprocess.run(["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass",
-                           "-File", str(PICK_SCRIPT)], capture_output=True, timeout=600)
+    """Show the system file dialog on this machine. Returns the chosen path, or '' if cancelled."""
+    if sys.platform == "darwin":
+        # Cancelling makes osascript fail (error -128) with nothing on stdout.
+        proc = subprocess.run(["osascript", "-e", PICK_MAC], capture_output=True, timeout=600)
+    else:
+        proc = subprocess.run(["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass",
+                               "-File", str(PICK_SCRIPT)], capture_output=True, timeout=600)
     return proc.stdout.decode("utf-8", errors="replace").strip()
 
 
@@ -177,6 +190,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if url.path == "/api/pick":
             return self.send_json({"path": pick_file()})
+        if url.path == "/api/voice/wake":
+            plugins.wake()
+            return self.send_json({"ok": True})
         if url.path == "/api/open":
             try:
                 with deck_lock:

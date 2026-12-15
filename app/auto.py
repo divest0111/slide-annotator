@@ -3,7 +3,7 @@
 Without it a chat session has to be open and waiting (see CLAUDE.md). With it the annotator
 does the waiting itself and starts a one-shot `claude -p` for every submission:
 
-  python -m app.server --auto        (start.ps1 -Auto)
+  python -m app.server --auto        (start.ps1 -Auto, or ./start.sh --auto on macOS)
 
 Each run is a fresh Claude Code session in this folder. It reads CLAUDE.md, the style files and
 the report, and has no memory of earlier runs except what those files and memory.jsonl hold.
@@ -26,7 +26,9 @@ from .deck import active_deck
 DEFAULT_BUDGET = 2.0        # US dollars per run
 TIMEOUT = 20 * 60           # seconds per run
 LOG = config.WORKSPACE / "auto.log"
-PRIVATE_BROWSER = config.ROOT / "app" / "open_private.cmd"
+WINDOWS = sys.platform == "win32"
+PRIVATE_BROWSER = config.ROOT / "app" / ("open_private.cmd" if WINDOWS else "open_private.sh")
+PYTHON = ".venv/Scripts/python" if WINDOWS else ".venv/bin/python"     # as Claude types it in Bash
 
 # Only these tools exist for the background run. PowerShell is left out on purpose: its prefix
 # rules do not match the venv command, and Claude would try it first on Windows.
@@ -35,7 +37,8 @@ TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]
 ALLOWED_TOOLS = [
     "Read", "Glob", "Grep",
     "Edit(workspace/**)",             # also covers writing new files there
-    "Bash(.venv/Scripts/python:*)", "Bash(.venv\\Scripts\\python:*)",
+    *(["Bash(.venv/Scripts/python:*)", "Bash(.venv\\Scripts\\python:*)"] if WINDOWS
+      else ["Bash(.venv/bin/python:*)"]),
 ]
 
 PROMPT = """標註台（自動模式）收到使用者按下「送出」的意見。照 CLAUDE.md「收到意見後」處理：
@@ -43,12 +46,12 @@ PROMPT = """標註台（自動模式）收到使用者按下「送出」的意�
 - 先讀報告裡「改之前先讀」列出的風格檔，再把操作寫成 workspace/ops.json，用 app.apply 執行並附 --reply。
 - 自動模式由外層程式負責等待下一則意見：不要執行 app.wait，不要啟動標註台，不要開瀏覽器。
 - 只改使用者指到的地方，不要執行和簡報無關的指令。
-- 指令一律用 Bash，而且要直接以 `.venv/Scripts/python -X utf8 -m ...` 開頭：不要在前面加 cd，
+- 指令一律用 Bash，而且要直接以 `{python} -X utf8 -m ...` 開頭：不要在前面加 cd，
   不要用 && 或 ; 串接多個指令。其他形式的指令會被權限擋下。
 - 意見真的看不出意思時不要猜著改，也不用執行 app.apply：用一兩句話說明你需要使用者補充什麼。
 
 --- 使用者的意見 ---
-"""
+""".replace("{python}", PYTHON)
 
 
 def log(text):

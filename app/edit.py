@@ -6,6 +6,7 @@ XML elements inside the paragraph) are left exactly as they were.
 import copy
 import os
 import shutil
+import sys
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
@@ -303,6 +304,18 @@ def reload_external(deck):
 LOCKED = "存檔失敗：請先在 PowerPoint 關閉 {name}，再重試。"
 
 
+def open_in_powerpoint(path):
+    """PowerPoint for Mac does not lock the files it has open: saving would succeed, and
+    PowerPoint would later save its own copy over the edit. Windows reports PermissionError."""
+    if sys.platform != "darwin":
+        return False
+    from .mac import powerpoint
+    try:
+        return powerpoint.is_open(path)
+    except powerpoint.PowerPointError:
+        return False
+
+
 def apply_ops(deck, ops, reply="", by_user=False):
     """All or nothing: if any edit fails, the file is not changed."""
     if deck.externally_modified():
@@ -326,6 +339,8 @@ def apply_ops(deck, ops, reply="", by_user=False):
         raise EditError("\n".join(errors))
 
     working = deck.working
+    if open_in_powerpoint(working):
+        raise EditError(LOCKED.format(name=working.name))
     tmp = working.with_name(working.stem + ".saving.pptx")
     presentation.save(tmp)
     snapshot(deck, changed)
@@ -347,6 +362,8 @@ def revert(deck):
     if not state.get("history"):
         raise EditError("沒有可以退回的版本")
     last = state["history"][-1]
+    if open_in_powerpoint(deck.working):
+        raise EditError(LOCKED.format(name=deck.working.name))
     try:
         shutil.copyfile(deck.history_dir / last["file"], deck.working)
     except PermissionError:

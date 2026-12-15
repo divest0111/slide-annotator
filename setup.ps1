@@ -2,9 +2,15 @@
 #   .\setup.ps1                                    asks which optional modules to install
 #   .\setup.ps1 -Voice breeze -Punctuation yes     no questions
 #   .\setup.ps1 -Voice none -Punctuation no        core only (smallest install)
+#   .\setup.ps1 -Voice remote -VoiceUrl URL -VoiceModel qwen
+#                                                  use a shared speech server (see server/asr);
+#                                                  asks for the key, or reads it from
+#                                                  $env:SLIDE_ANNOTATOR_VOICE_KEY
 param(
-    [ValidateSet('breeze', 'turbo', 'small', 'none', '')] [string]$Voice = '',
-    [ValidateSet('yes', 'no', '')] [string]$Punctuation = ''
+    [ValidateSet('breeze', 'turbo', 'small', 'remote', 'none', '')] [string]$Voice = '',
+    [ValidateSet('yes', 'no', '')] [string]$Punctuation = '',
+    [string]$VoiceUrl = '',
+    [ValidateSet('qwen', 'breeze', '')] [string]$VoiceModel = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -31,5 +37,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Installing core packages failed.' }
 $wizardArgs = @()
 if ($Voice) { $wizardArgs += '--voice', $Voice }
 if ($Punctuation) { $wizardArgs += '--punctuation', $Punctuation }
+if ($VoiceUrl) { $wizardArgs += '--voice-url', $VoiceUrl }
+if ($VoiceModel) { $wizardArgs += '--voice-model', $VoiceModel }
 & $venvPython -m app.setup_wizard @wizardArgs
 exit $LASTEXITCODE

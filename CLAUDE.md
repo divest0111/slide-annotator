@@ -3,11 +3,17 @@
 使用者在本機網頁上圈選投影片、給意見，你依意見修改 pptx。安裝與功能見 README.md。
 用繁體中文回覆。
 
+**macOS**：下面的 `.venv\Scripts\python` 一律換成 `.venv/bin/python`。安裝用
+`./setup.sh --voice <breeze|turbo|small|remote|none> --punctuation <yes|no>`，自動模式用 `./start.sh --auto`，
+preview_start 用 `slide-annotator-mac`。轉圖時 PowerPoint 隱藏在背景執行，轉圖用的巨集會自動裝成 PowerPoint 增益集，不會跳巨集提示
+（裝不起來的電腦才會問，請使用者按「啟用巨集」；細節和移除方式見 README「macOS」）。
+
 ## 使用者說「打開標註台」或「改某份簡報」
 
 1. 沒有 `.venv` 或 `config.json` → 還沒安裝。先讓使用者看 README 的模組表，
    問清楚語音和標點要不要裝（大檔案下載要先取得同意），再執行
-   `powershell -ExecutionPolicy Bypass -File setup.ps1 -Voice <breeze|turbo|small|none> -Punctuation <yes|no>`
+   `powershell -ExecutionPolicy Bypass -File setup.ps1 -Voice <breeze|turbo|small|remote|none> -Punctuation <yes|no>`
+   （`remote` 是用共用語音伺服器，另外要 `-VoiceUrl`、`-VoiceModel`，金鑰會用問的；見 README「共用語音伺服器」）
 2. 開簡報：`.venv\Scripts\python -X utf8 -m app.open "<pptx 路徑>"`
 3. 啟動介面：preview_start `slide-annotator`（設定在 `.claude/launch.json`）。
 4. **在背景**執行 `.venv\Scripts\python -X utf8 -m app.wait`。使用者按「送出」時它會結束並印出意見。

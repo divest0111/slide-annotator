@@ -18,10 +18,26 @@ def read_wav(data):
     return pcm.astype(np.float32) / 32768.0
 
 
+def pick_device(dtype_name=None):
+    """NVIDIA GPU, else Apple silicon (MPS), else CPU.
+
+    float16 on CUDA. On MPS the default is float32 until float16 is measured to give the
+    same transcripts; config.json "voice": {"dtype": "float16"} overrides it.
+    """
+    if torch.cuda.is_available():
+        device, dtype = "cuda", torch.float16
+    elif torch.backends.mps.is_available():
+        device, dtype = "mps", torch.float32
+    else:
+        device, dtype = "cpu", torch.float32
+    if dtype_name:
+        dtype = getattr(torch, dtype_name)
+    return device, dtype
+
+
 class VoiceEngine:
-    def __init__(self, model_dir):
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.dtype = torch.float16 if self.device == "cuda" else torch.float32
+    def __init__(self, model_dir, dtype_name=None):
+        self.device, self.dtype = pick_device(dtype_name)
         self.processor = WhisperProcessor.from_pretrained(model_dir)
         self.model = WhisperForConditionalGeneration.from_pretrained(
             model_dir, torch_dtype=self.dtype).to(self.device).eval()
