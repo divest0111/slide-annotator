@@ -31,6 +31,8 @@ from pathlib import Path
 
 from lxml import etree
 
+from .. import config
+
 BUNDLE_ID = "com.microsoft.Powerpoint"
 APP_PATH = Path("/Applications/Microsoft PowerPoint.app")
 CONTAINER = Path.home() / "Library" / "Containers" / BUNDLE_ID / "Data" / "slide-annotator"
@@ -61,7 +63,7 @@ def _osascript(script, *args, language="AppleScript", timeout=120):
         if "-1743" in message:
             raise PowerPointError(
                 "macOS 不允許控制 PowerPoint：請到「系統設定 > 隱私權與安全性 > 自動化」，"
-                "允許執行標註台的程式（終端機等）控制 Microsoft PowerPoint。")
+                f"允許執行{config.APP}的程式（終端機等）控制 Microsoft PowerPoint。")
         raise PowerPointError(message or f"osascript exit {done.returncode}")
     return done.stdout.strip()
 
@@ -316,7 +318,7 @@ def _restart_with_addin():
             return True
     except PowerPointError:
         remove_addin(refused=True)
-        raise PowerPointError("PowerPoint 沒有載入標註台的增益集，已經把它移除。"
+        raise PowerPointError(f"PowerPoint 沒有載入{config.APP}的增益集，已經把它移除。"
                               "PowerPoint 有跳出訊息的話請按「確定」，然後再試一次。") from None
     remove_addin(refused=True)
     return False
@@ -439,7 +441,7 @@ def _exclusive():
 def render(deck, out_dir, slides=None, width=1600):
     """Same output as render.ps1: out_dir/slide_%03d.png and out_dir/geometry_part.json."""
     if not APP_PATH.exists():
-        raise PowerPointError(f"找不到 Microsoft PowerPoint（{APP_PATH}）。標註台需要它來渲染投影片。")
+        raise PowerPointError(f"找不到 Microsoft PowerPoint（{APP_PATH}）。{config.APP}需要它來渲染投影片。")
     out_dir = Path(out_dir)
     with _exclusive():
         state = status()

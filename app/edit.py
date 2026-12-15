@@ -7,12 +7,14 @@ import copy
 import os
 import shutil
 import sys
+import time
+from contextlib import contextmanager
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
 from pptx.util import Pt
 
-from . import profile
+from . import config, profile
 from .deck import notes_text, write_json
 
 MC ="{http://schemas.openxmlformats.org/markup-compatibility/2006}"
@@ -235,22 +237,94 @@ OPS = {
 
 
 def snapshot(deck, slides):
-    """Remember the file and slide images before a change, so it can be undone."""
+    """Keep the file as it was before a change, so the change can be undone.
+    One version per round: a round is everything Claude changes for one 送出, however many times it
+    saves. The first save of a round keeps the file; later saves in the same round only add their
+    slides to it, so 退回上一版 undoes the whole round and ten small fixes are not ten versions.
+    Returns True when it kept a new version (so a failed change can take it back again)."""
     state = deck.state
-    name = f"v{state['version']:04d}.pptx"
+    rounding = state.get("round")
+    if rounding and state["history"] and state["history"][-1]["file"] == rounding["file"]:
+        entry = state["history"][-1]
+        entry["slides"] = sorted(set(entry["slides"]) | set(slides))
+        deck.save_state(state)
+        return False
+    name = f"{deck.name}_{time.strftime('%Y%m%d-%H%M')}_v{state['version']:04d}.pptx"
+    deck.history_dir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(deck.working, deck.history_dir / name)
-    # Within one round (one 送出 → several saves by Claude) "修改前" stays the state
-    # before the round, so a slide already changed in this round keeps its first image.
-    kept = set(state["round"]["slides"]) if state.get("round") else set()
     for n in slides:
-        if n not in kept and deck.image(n).exists():
+        if deck.image(n).exists():
             shutil.copyfile(deck.image(n), deck.image(n, previous=True))
-    state["history"].append({"file": name, "slides": sorted(slides)})
+    state["history"].append({"file": name, "slides": sorted(slides), "time": time.time()})
+    prune_versions(deck, state)
+    deck.save_state(state)
+    return True
+
+
+KEEP_DAYS = 30
+
+
+def prune_versions(deck, state):
+    """Recent versions all stay, older ones thin out, like Time Machine: the newest keep_versions
+    (config.json, set in the app's settings) are kept; of older ones, the newest of each day for
+    KEEP_DAYS days. So it is still possible to go back a long way without the folder filling up.
+    The version this round is compared against always stays."""
+    keep = max(1, int(config.load().get("keep_versions", 10)))
+    in_use = (state.get("round") or {}).get("file")
+    history = state["history"]
+    older = history[:-keep]
+    now, days, kept = time.time(), set(), set()
+    for entry in reversed(older):                     # newest first: the newest of each day stays
+        made = entry.get("time")
+        if made is None:
+            try:
+                made = (deck.history_dir / entry["file"]).stat().st_mtime
+            except OSError:
+                continue
+        day = time.strftime("%Y%m%d", time.localtime(made))
+        if now - made <= KEEP_DAYS * 86400 and day not in days:
+            days.add(day)
+            kept.add(entry["file"])
+    for entry in list(older):
+        if entry["file"] in kept or entry["file"] == in_use:
+            continue
+        history.remove(entry)
+        (deck.history_dir / entry["file"]).unlink(missing_ok=True)
+
+
+@contextmanager
+def replacing(working, new):
+    """Put `new` in place of the working file while the block runs (it renders the new file).
+    If the block fails, PowerPoint could not render it: the old file goes back exactly as it was,
+    content and time, so the file and what the annotator shows never disagree.
+    PermissionError: the working file is open in PowerPoint (Windows locks it)."""
+    backup = working.with_name(working.stem + ".before.pptx")
+    os.replace(working, backup)
+    try:
+        os.replace(new, working)
+        yield
+    except BaseException:
+        os.replace(backup, working)
+        raise
+    backup.unlink(missing_ok=True)
+
+
+def drop_snapshot(deck):
+    """Forget the snapshot just taken, when the change it was for did not happen."""
+    state = deck.state
+    entry = state["history"].pop()
+    (deck.history_dir / entry["file"]).unlink(missing_ok=True)
     deck.save_state(state)
 
 
 def finish(deck, slides, reply, by_user=False):
+    """Render the changed slides of the working file, then record the change (app.apply --refresh)."""
     deck.render(slides)
+    record(deck, slides, reply, by_user)
+
+
+def record(deck, slides, reply, by_user=False):
+    """After the working file changed and was rendered: new version, what changed, the log."""
     state = deck.state
     state["version"] += 1
     state["changed"] = sorted(slides)
@@ -268,7 +342,8 @@ def finish(deck, slides, reply, by_user=False):
             round_ = state.get("round") or {"file": state["history"][-1]["file"], "slides": []}
             round_["slides"] = sorted(set(round_["slides"]) | set(slides))
             state["round"] = round_
-            state["changes"] = (changes if round_["file"] == state["history"][-1]["file"] else
+            # everything this round changed, on every slide it touched (one version per round)
+            state["changes"] = (changes if round_["slides"] == sorted(slides) else
                                 profile.change_list(deck.history_dir / round_["file"], deck.working, round_["slides"]))
         deck.save_state(state)
         deck.remember({"by": "user" if by_user else "claude", "reply": reply, "changes": changes})
@@ -343,16 +418,18 @@ def apply_ops(deck, ops, reply="", by_user=False):
         raise EditError(LOCKED.format(name=working.name))
     tmp = working.with_name(working.stem + ".saving.pptx")
     presentation.save(tmp)
-    snapshot(deck, changed)
+    kept = snapshot(deck, changed)
     try:
-        os.replace(tmp, working)
-    except PermissionError:
+        with replacing(working, tmp):
+            deck.render(changed)
+    except BaseException as exc:
         tmp.unlink(missing_ok=True)
-        state = deck.state
-        state["history"].pop()
-        deck.save_state(state)
-        raise EditError(LOCKED.format(name=working.name))
-    finish(deck, changed, reply, by_user)
+        if kept:                    # a version kept for this change only; the round's own stays
+            drop_snapshot(deck)
+        if isinstance(exc, PermissionError):
+            raise EditError(LOCKED.format(name=working.name)) from None
+        raise
+    record(deck, changed, reply, by_user)
     return sorted(changed)
 
 
@@ -362,19 +439,27 @@ def revert(deck):
     if not state.get("history"):
         raise EditError("沒有可以退回的版本")
     last = state["history"][-1]
-    if open_in_powerpoint(deck.working):
-        raise EditError(LOCKED.format(name=deck.working.name))
-    try:
-        shutil.copyfile(deck.history_dir / last["file"], deck.working)
-    except PermissionError:
-        raise EditError(LOCKED.format(name=deck.working.name))
+    working = deck.working
+    if open_in_powerpoint(working):
+        raise EditError(LOCKED.format(name=working.name))
+    tmp = working.with_name(working.stem + ".saving.pptx")
+    shutil.copyfile(deck.history_dir / last["file"], tmp)
     slides = last["slides"]
     for n in slides:
         if deck.image(n).exists():
             shutil.copyfile(deck.image(n), deck.image(n, previous=True))
-    deck.render(slides or None)
+    try:
+        with replacing(working, tmp):
+            deck.render(slides or None)
+    except BaseException as exc:
+        tmp.unlink(missing_ok=True)
+        if isinstance(exc, PermissionError):
+            raise EditError(LOCKED.format(name=working.name)) from None
+        raise
     state = deck.state
     state["history"].pop()
+    # the working file is now that version: its copy is not needed, and no record lists it any more
+    (deck.history_dir / last["file"]).unlink(missing_ok=True)
     state["version"] += 1
     state["changed"] = slides
     state["reply"] = "已退回上一版。"

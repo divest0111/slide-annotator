@@ -16,72 +16,36 @@ let focusChange = null;   // index of the change the user clicked, highlighted o
 let showingPrevious = false;
 let seenVersion = null;
 let editingNotes = false;
-let closed = false;       // the user shut the annotator down
 
 const storeKey = () => "annotations:" + server.deck;
 const save = () => localStorage.setItem(storeKey(), JSON.stringify(items));
 const changesNow = () => server.changes || [];
 
-// Line icons (Lucide style, 24×24, stroke). Each one is chosen to mean exactly its label.
-const ICONS = {
-  text: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
-  notes: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>',
-  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
-  fontSize: '<path d="M21 14h-5"/><path d="M16 16v-3.5a2.5 2.5 0 0 1 5 0V16"/><path d="M4.5 13h6"/><path d="m3 16 4.5-9 4.5 9"/>',
-  move: '<path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/>',
-  resize: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
-  pages: '<path d="M15 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7Z"/><path d="M4 7v13a2 2 0 0 0 2 2h10"/>',
-  region: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
-  shape: '<rect x="3" y="3" width="18" height="18" rx="2"/>',
-  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
-  slide: '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
-  reload: '<path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/>',
-  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>',
-  close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-  edit: '<path d="M21.2 6.8a1 1 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z"/>',
-  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
-  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
-  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
-  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
-  send: '<path d="M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-11 11"/>',
-  left: '<path d="m15 18-6-6 6-6"/>',
-  right: '<path d="m9 18 6-6-6-6"/>',
-  pointer: '<path d="M4 4.7a.5.5 0 0 1 .7-.7l16 6.5a.5.5 0 0 1 0 .9l-6.1 1.6a2 2 0 0 0-1.5 1.4l-1.6 6.1a.5.5 0 0 1-.9 0z"/>',
-  flow: '<rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
-  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
-  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>',
-  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-  eye: '<path d="M2.1 12.3a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 19.8 0 1 1 0 0 1 0 .7 10.8 10.8 0 0 1-19.8 0"/><circle cx="12" cy="12" r="3"/>',
-};
+const svg = window.Icons.make;      // icons.js
+// The add-comment shortcut as this system writes it (both work everywhere).
+const ADD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘↩" : "Ctrl + Enter";
+document.getElementById("add").title = ADD_KEY;
 
-function svg(name, size = 16) {
-  const span = document.createElement("span");
-  span.className = "svg";
-  span.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
-    `stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
-  return span;
-}
 
-// <span data-icon="name"></span> in the page becomes the icon.
-for (const node of document.querySelectorAll("[data-icon]")) {
-  node.replaceWith(svg(node.dataset.icon, Number(node.dataset.size) || 16));
-}
-
-// ---- theme ---------------------------------------------------------------
-function drawThemeButton() {
-  const dark = document.documentElement.classList.contains("dark");
+// ---- toolbar: appearance; in the desktop app help and settings, in a browser tab a way to stop --
+// Appearance cycles 跟隨系統 → 淺色 → 深色 (glass.js keeps it, for every window of the desktop app).
+const APPEARANCE = { system: ["app", "跟隨系統"], light: ["sun", "淺色"], dark: ["moon", "深色"] };
+function drawTheme(mode) {
+  const [icon, label] = APPEARANCE[mode];
   const button = document.getElementById("theme");
-  button.replaceChildren(svg(dark ? "sun" : "moon", 17));
-  button.title = dark ? "換成淺色" : "換成深色";
+  button.replaceChildren(svg(icon, 17));
+  button.title = `外觀：${label}（按一下切換）`;
+  button.setAttribute("aria-label", `外觀：${label}`);
 }
 document.getElementById("theme").onclick = () => {
-  const dark = document.documentElement.classList.toggle("dark");
-  localStorage.setItem("theme", dark ? "dark" : "light");
-  drawThemeButton();
+  const modes = window.appearance.modes;
+  window.appearance.set(modes[(modes.indexOf(window.appearance.get()) + 1) % modes.length]);
 };
-drawThemeButton();
+window.appearance.onChange(drawTheme);
+drawTheme(window.appearance.get());
+// help (connect Claude) and settings live in the app's settings window; closing the window quits
+document.getElementById("help").onclick = () => window.desktop.openHelp();
+document.getElementById("settings").onclick = () => window.desktop.openSettings();
 
 // ---- resizable columns ------------------------------------------------------
 // Drag the line between columns to give the slide or the comment panel more room.
@@ -187,7 +151,6 @@ function toast(text, error = false, ms = 2600, action = null) {
 async function poll() {
   try {
     const next = await (await fetch("/api/state")).json();
-    if (closed) return;
     const deckChanged = next.deck !== server.deck;
     server = next;
     updateHeader();
@@ -215,9 +178,9 @@ async function poll() {
       renderList();
     }
   } catch (error) {
-    if (!closed) setStatus("warn", "和程式的連線中斷");
+    setStatus("warn", "和程式的連線中斷");
   } finally {
-    if (!closed) setTimeout(poll, 1500);
+    setTimeout(poll, 1500);
   }
 }
 
@@ -233,30 +196,86 @@ function setStatus(kind, text) {
 }
 
 function updateHeader() {
-  $("deckName").textContent = server.deck || "還沒開啟簡報";
-  if (server.stale) setStatus("warn", "檔案在外部被改過，按這裡重新讀取");
+  // The presentation's own name; the working file's full name is on hover. Click it to rename.
+  if (!$("deckName").hidden) {
+    $("deckName").textContent = server.name || "還沒開啟簡報";
+    $("deckName").title = server.deck ? `${server.deck}（按一下改名）` : "";
+    $("deckName").disabled = !server.name;
+  }
+  document.title = server.name ? `${server.name} — ${server.appName}` : server.appName;      // the name: app/brand.json
+  // The file changed outside the annotator: say so, and light up the one button that fixes it.
+  if (server.stale) setStatus("warn", "簡報在別處改過");
   else if (server.pending) setStatus("wait", server.listening ? "送出中…" : "已送出，到聊天室打「改」");
   else if (server.inProgress) setStatus("busy", "Claude 修改中");
   else if (server.listening) setStatus("live", "Claude 在線");
   else setStatus("", "Claude 未連線");
+  $("reload").classList.toggle("attention", Boolean(server.stale));
 
+  // 說話 is always there, so people know speech exists. When it cannot record yet it looks quiet,
+  // says why on hover, and a click leads to where it is fixed (not disabled: a disabled button
+  // shows no tooltip and does nothing). A recording in progress can always be stopped.
   const voice = server.features ? server.features.voice : "off";
-  $("mic").hidden = voice === "off" || voice === "offline";
-  // Greyed out until the speech model is loaded. A recording in progress can always be stopped.
-  $("mic").disabled = voice !== "ready" && recordingSlide === null;
-  $("mic").title = voice === "loading" ? "語音模型載入中，載入好就能用" : "";
-  if (recordingSlide === null) {
-    if (voice === "loading") $("micMsg").textContent = "語音模型載入中，請稍候…";
-    else if (voice === "error") $("micMsg").textContent = "語音模型載入失敗，請看 Claude 的伺服器紀錄。";
-    else if ($("micMsg").textContent.startsWith("語音模型")) $("micMsg").textContent = "";
-  }
+  const unavailable = voice !== "ready" && recordingSlide === null;
+  $("mic").hidden = false;
+  // Still a working button (it opens settings), so not aria-disabled: assistive tools say the reason.
+  $("mic").classList.toggle("unavailable", unavailable);
+  $("mic").title = unavailable ? MIC_UNAVAILABLE[voice] || MIC_UNAVAILABLE.off : "說話（Ctrl + M）";
+  $("mic").setAttribute("aria-description", unavailable ? $("mic").title : "");
+  if (recordingSlide === null && voice === "ready" && $("micMsg").textContent.startsWith("語音")) $("micMsg").textContent = "";
   const dictation = server.platform === "darwin" ? "按兩下 Fn（🌐）鍵開啟聽寫" : "按 Win + H";
   $("comment").title = voice === "off" ? `要用講的可以${dictation}`
     : voice === "offline" ? `連不上語音伺服器，連上後「說話」按鈕會自己出現。現在要用講的可以${dictation}` : "";
 }
-$("status").onclick = () => { if (server.stale) $("reload").click(); };
+// Rename, as on a Mac: click the document's title, type, Return to keep, Esc to leave it.
+$("deckName").onclick = () => {
+  const label = $("deckName");
+  const field = el("input", "titleField");
+  field.value = server.name;
+  field.setAttribute("aria-label", "簡報名稱");
+  field.spellcheck = false;
+  label.hidden = true;
+  label.after(field);
+  field.focus();
+  field.select();
+  let settled = false;
+  const settle = async (keep) => {
+    if (settled) return;
+    settled = true;
+    const name = field.value.trim();
+    field.remove();
+    label.hidden = false;
+    if (!keep || !name || name === server.name) return;
+    label.textContent = name;
+    try {
+      const result = await post("/api/rename", { name });
+      toast(`已改名為「${result.name}」`);
+    } catch (error) {
+      label.textContent = server.name;
+      toast(error.message, true, 5000);
+    }
+  };
+  field.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); settle(true); }
+    else if (event.key === "Escape") { event.preventDefault(); settle(false); }
+  };
+  field.onblur = () => settle(true);
+};
+
+$("status").onclick = () => {
+  if (server.stale) $("reload").click();
+  else window.desktop?.openHelp?.();     // in the desktop app: how to connect Claude
+};
 
 // ---- slides -------------------------------------------------------------
+// A slide image that fails to load (the server busy, PowerPoint still writing it) is asked for
+// again a few times instead of staying a broken image.
+function loadImage(img, url, tries = 3) {
+  img.onerror = () => {
+    if (tries-- <= 0) return;
+    setTimeout(() => { img.src = `${url}&retry=${Date.now()}`; }, 600);
+  };
+  img.src = url;
+}
 function buildThumbs() {
   const box = $("thumbs");
   box.replaceChildren();
@@ -266,7 +285,7 @@ function buildThumbs() {
     const img = el("img");
     img.loading = "lazy";
     img.style.aspectRatio = `${server.width} / ${server.height}`;   // keeps its size before it loads
-    img.src = `/img/${n}?v=${server.version}`;
+    loadImage(img, `/img/${n}?v=${server.version}`);
     img.alt = `第 ${n} 頁`;
     button.append(img, el("span", "", String(n)));
     button.onclick = () => showSlide(n);
@@ -1015,9 +1034,7 @@ function setMode(next) {
   $("modeGlobal").classList.toggle("on", global);
   $("composer").classList.toggle("global", global);
   $("scopes").hidden = !global;
-  $("comment").placeholder = global
-    ? "想達成什麼目的？例如：每個知識點之間用 flow chart 串起來，讓老師看得出脈絡（Ctrl + Enter 加入）"
-    : "寫下意見…（Ctrl + Enter 加入）";
+  drawPlaceholder();
   $("comment").rows = global ? 4 : 3;
   if (global) loadStructure();
   selection = null;
@@ -1026,6 +1043,13 @@ function setMode(next) {
   if (slide) drawOverlay();
   $("comment").focus({ preventScroll: true });
 }
+function drawPlaceholder() {
+  $("comment").placeholder = mode === "global"
+    ? `想達成什麼目的？例如：每個知識點之間用 flow chart 串起來（${ADD_KEY} 加入）`
+    : `寫下意見…（${ADD_KEY} 加入）`;
+}
+drawPlaceholder();
+
 // Picking a place on the slide means a detailed comment, so switch back to 精修.
 function keepDetail() {
   if (mode !== "global" || !selection) return;
@@ -1147,8 +1171,26 @@ function showRecording(on) {
   setLabel($("mic"), on ? "stop" : "mic", on ? "說完了" : "說話");
 }
 
+// Why 說話 cannot record yet; a click goes to settings › 語音 (desktop app) or explains (browser).
+const MIC_UNAVAILABLE = {
+  off: "還沒設定語音：按一下去設定",
+  offline: "連不上語音伺服器：按一下看設定",
+  error: "語音模型沒有載入：按一下看設定",
+  loading: "語音模型載入中…",
+};
+
 async function toggleMic() {
-  if (micBusy || (recordingSlide === null && server.features.voice !== "ready")) return;
+  const voice = server.features ? server.features.voice : "off";
+  if (recordingSlide === null && voice !== "ready") {
+    if (voice === "loading") $("micMsg").textContent = "語音模型載入中，請稍候…";
+    else if (window.desktop?.openSettings) window.desktop.openSettings("voice");
+    else {
+      const dictation = server.platform === "darwin" ? "按兩下 Fn（🌐）鍵開啟聽寫" : "按 Win + H";
+      $("micMsg").textContent = `語音還沒設定好。要用講的可以${dictation}`;
+    }
+    return;
+  }
+  if (micBusy) return;
   micBusy = true;
   try {
     if (recordingSlide === null) {
@@ -1170,7 +1212,7 @@ async function toggleMic() {
         toast(`辨識完成（${result.seconds} 秒）`);
       } else {
         $("micMsg").textContent = server.platform === "darwin"
-          ? "沒有聽到聲音。請確認「系統設定 > 隱私權與安全性 > 麥克風」允許了執行標註台的程式（例如終端機），以及「聲音 > 輸入」選對了麥克風。"
+          ? `沒有聽到聲音。請確認「系統設定 > 隱私權與安全性 > 麥克風」允許了執行${server.appName}的程式（App 或終端機），以及「聲音 > 輸入」選對了麥克風。`
           : "沒有聽到聲音。請確認 Windows 的預設麥克風。";
       }
     }
@@ -1213,8 +1255,15 @@ $("showPrev").onclick = () => {
   setSlideImage(`/${showingPrevious ? "prev" : "img"}/${current}?v=${server.version}`);
   drawOverlay();
 };
+// A question before something hard to undo: the desktop app asks natively (a verb on the button);
+// in a browser tab, the browser's own box.
+async function ask({ message, detail, ok }) {
+  if (window.desktop?.confirm) return window.desktop.confirm({ message, detail, ok });
+  return confirm(detail ? `${message}\n${detail}` : message);
+}
+
 $("revert").onclick = async () => {
-  if (!confirm("退回上一版？最近一次的修改會被還原。")) return;
+  if (!await ask({ message: "退回上一版？", detail: "這一輪的修改會全部還原。", ok: "退回" })) return;
   try {
     await post("/api/revert");
   } catch (error) {
@@ -1230,35 +1279,8 @@ $("reload").onclick = async () => {
   }
 };
 
-// Two clicks, so it is not closed by accident.
-let confirmClose = null;
-$("shutdown").onclick = async () => {
-  const button = $("shutdown");
-  if (!confirmClose) {
-    setLabel(button, "power", "再按一次關閉");
-    button.classList.add("danger", "armed");
-    confirmClose = setTimeout(() => {
-      confirmClose = null;
-      setLabel(button, "power", "關閉");
-      button.classList.remove("danger", "armed");
-    }, 4000);
-    return;
-  }
-  clearTimeout(confirmClose);
-  try {
-    await post("/api/shutdown");
-  } catch (error) {
-    toast(error.message, true, 5000);
-    return;
-  }
-  closed = true;
-  document.body.replaceChildren(
-    el("p", "goodbye", "標註台已關閉，這個分頁可以關掉了。要再用的時候，跟 Claude 說「打開標註台」。"));
-};
-
 document.addEventListener("keydown", (event) => {
-  if (closed) return;
-  if (event.ctrlKey && event.key.toLowerCase() === "m" && !$("mic").hidden) {
+  if (event.ctrlKey && event.key.toLowerCase() === "m") {
     event.preventDefault();
     toggleMic();
   } else if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.isComposing) {
@@ -1266,9 +1288,18 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     addComment();
     $("comment").focus({ preventScroll: true });
-  } else if (event.target.tagName !== "TEXTAREA" && slide) {
-    if (event.key === "ArrowLeft") showSlide(current - 1);
-    if (event.key === "ArrowRight") showSlide(current + 1);
+  } else if (!["TEXTAREA", "INPUT"].includes(event.target.tagName) && !openDialog.open && slide) {
+    // ← → and ↑ ↓ change the slide (↑ ↓ no longer scroll the slide list; it follows the slide)
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (step && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      const next = Math.min(Math.max(current + step, 1), server.count);
+      // keyboard focus follows the slide, so the frame is only ever on the current one
+      if (document.activeElement?.classList.contains("thumb")) {
+        $("thumbs").querySelector(`[data-n="${next}"]`)?.focus({ preventScroll: true });
+      }
+      showSlide(next);
+    }
   }
 });
 
@@ -1344,10 +1375,17 @@ $("openForm").onsubmit = async (event) => {
   }
 };
 
+// For the desktop app (File > Open, a file dropped on the window or the Dock icon).
+window.openDeckPath = (path) => {
+  openDeckDialog();
+  $("openPath").value = path;
+  $("openForm").requestSubmit();
+};
+
 // With no deck open the page is empty, so ask for one right away (once).
 let askedForDeck = false;
 const askForDeckWhenEmpty = () => {
-  if (!askedForDeck && server && !server.deck && !closed) {
+  if (!askedForDeck && server && !server.deck) {
     askedForDeck = true;
     openDeckDialog();
   }

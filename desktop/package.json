@@ -1,0 +1,18 @@
+{
+  "name": "slide-annotator-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop app for refining finished slides with Claude (name: ../app/brand.json)",
+  "main": "main.js",
+  "scripts": {
+    "start": "node scripts/ui.mjs && electron .",
+    "stage": "node scripts/stage.mjs",
+    "pack": "node scripts/stage.mjs && electron-builder --dir --config electron-builder.config.js",
+    "dist:mac": "node scripts/stage.mjs && electron-builder --mac dmg --arm64 --config electron-builder.config.js",
+    "dist:win": "node scripts/stage.mjs && electron-builder --win nsis --x64 --config electron-builder.config.js"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}

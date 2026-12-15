@@ -3,12 +3,15 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+BRAND = json.loads((Path(__file__).with_name("brand.json")).read_text(encoding="utf-8"))
+APP = BRAND["name"]             # the app's name for messages; change it in brand.json only
 CONFIG_PATH = ROOT / "config.json"
 MODELS = ROOT / "models"
 WORKSPACE = ROOT / "workspace"
 
 DEFAULT = {
     "port": 8765,
+    "keep_versions": 10,        # earlier versions kept in old_versions/ next to each presentation
     # Optional modules. Each one can be turned off without touching the others.
     "voice": {"enabled": False, "name": "none", "model_dir": None},
     "punctuation": {"enabled": False, "model": None},

@@ -1,0 +1,43 @@
+"use strict";
+// Runs in the window next to the page (the annotator, status.html or setup.html).
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+// For status.html and setup.html; main.js answers only those pages, except openHelp/openSettings.
+contextBridge.exposeInMainWorld("desktop", {
+  appName: ipcRenderer.sendSync("app-name"),        // from app/brand.json, via main.js
+  status: () => ipcRenderer.invoke("status"),
+  act: (id) => ipcRenderer.send("act", id),
+  setup: (action, params) => ipcRenderer.invoke("setup", action, params),
+  onLog: (callback) => ipcRenderer.on("setup-log", (event, line) => callback(line)),
+  openHelp: () => ipcRenderer.send("open-help"),     // ? on the annotator page: settings › Claude
+  openSettings: (pane) => ipcRenderer.send("open-settings", pane),   // ⚙, or 說話 before speech is set up
+  // A native question with a verb on its button (HIG: Alerts): resolves true when confirmed.
+  confirm: ({ message, detail, ok }) => ipcRenderer.invoke("confirm", { message, detail, ok }),
+  // light / dark / follow the system, for every window (glass.js shows and changes it)
+  appearance: ipcRenderer.sendSync("appearance-get"),
+  setAppearance: (mode) => ipcRenderer.send("appearance-set", mode),
+  onAppearance: (callback) => ipcRenderer.on("appearance", (event, mode) => callback(mode)),
+});
+
+// Reduce Transparency and Increase Contrast, so glass.css can turn the glass solid or outline it.
+window.addEventListener("DOMContentLoaded", () => {
+  const display = ipcRenderer.sendSync("display-settings");
+  document.documentElement.classList.toggle("reduce-transparency", display.reduceTransparency);
+  document.documentElement.classList.toggle("increase-contrast", display.increaseContrast);
+});
+
+// Dropping a .pptx anywhere on the window opens it.
+const carriesFiles = (event) => event.dataTransfer && [...event.dataTransfer.types].includes("Files");
+
+window.addEventListener("dragover", (event) => {
+  if (!carriesFiles(event)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+});
+
+window.addEventListener("drop", (event) => {
+  if (!carriesFiles(event)) return;
+  event.preventDefault();
+  const deck = [...event.dataTransfer.files].find((file) => /\.pptx$/i.test(file.name));
+  if (deck) ipcRenderer.send("open-deck", webUtils.getPathForFile(deck));
+});

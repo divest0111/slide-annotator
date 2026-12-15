@@ -1,0 +1,87 @@
+/* Liquid Glass, shared by the annotator page and the desktop app's own windows.
+   One recipe (see desktop/DESIGN.md): a faint tint, a rim lit from the top-left, a soft
+   shadow, and, in Chromium, refraction at the edges (glass.js). Mark a surface with
+   class "lg"; "lg-clear" is the clear variant for small controls over content, "lg-lens" the lens
+   a held selection becomes (glass.js). */
+:root {
+  --lg-tint: rgba(255, 255, 255, .10);
+  --lg-solid: rgba(246, 247, 251, .97);          /* Reduce Transparency */
+  --lg-rim: linear-gradient(135deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, .28) 30%,
+            rgba(255, 255, 255, .14) 55%, rgba(255, 255, 255, .42) 100%);
+  --lg-rim-opacity: 1;
+  --lg-sheen: radial-gradient(120% 70% at 12% -10%, rgba(255, 255, 255, .30), transparent 55%);
+  --lg-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 0 18px rgba(255, 255, 255, .16),
+               0 .5px 0 rgba(20, 30, 60, .05), 0 1px 3px rgba(20, 30, 60, .07), 0 22px 44px -20px rgba(20, 30, 70, .32);
+  --lg-fallback: blur(8px) saturate(1.6);        /* where refraction is not available */
+  --lg-dim: transparent;                         /* clear glass over bright content */
+  --bar-dim: rgba(250, 250, 253, .58);          /* a bar of clear glass that content scrolls under */
+  /* the lens: nearly clear, a thicker rim lit from the top left */
+  --lens-tint: rgba(255, 255, 255, .12);
+  --lens-rim: linear-gradient(135deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .45) 35%,
+              rgba(255, 255, 255, .3) 60%, rgba(255, 255, 255, .75));
+  --lens-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 14px rgba(255, 255, 255, .22),
+                 0 10px 26px -10px rgba(20, 30, 70, .4);
+}
+html.dark {
+  --lg-tint: rgba(255, 255, 255, .06);
+  --lg-solid: rgba(28, 30, 38, .97);
+  --lg-rim: linear-gradient(135deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, .11) 30%,
+            rgba(255, 255, 255, .05) 55%, rgba(255, 255, 255, .18) 100%);
+  --lg-sheen: radial-gradient(120% 70% at 12% -10%, rgba(255, 255, 255, .10), transparent 55%);
+  --lg-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 18px rgba(255, 255, 255, .05),
+               0 22px 44px -20px rgba(0, 0, 0, .7);
+  --lg-dim: rgba(0, 0, 0, .35);
+  --bar-dim: rgba(22, 22, 28, .62);
+  --lens-tint: rgba(0, 0, 0, .3);
+  --lens-rim: linear-gradient(135deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .2) 35%,
+              rgba(255, 255, 255, .1) 60%, rgba(255, 255, 255, .38));
+  --lens-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 14px rgba(255, 255, 255, .06),
+                 0 12px 30px -10px rgba(0, 0, 0, .7);
+}
+
+.lg { position: relative; isolation: isolate; background: var(--lg-tint); box-shadow: var(--lg-shadow);
+  -webkit-backdrop-filter: var(--lg-fallback); backdrop-filter: var(--lg-fallback); }
+.lg-clear { background: linear-gradient(var(--lg-dim), var(--lg-dim)), var(--lg-tint); }
+/* the lens: over the page, where the pointer holds a selection; refracted harder (glass.js) */
+.lg-lens { position: fixed; left: 0; z-index: 100; display: none; pointer-events: none;
+  --lg-tint: var(--lens-tint); --lg-rim: var(--lens-rim); --lg-rim-width: 1.5px; --lg-shadow: var(--lens-shadow); }
+.lg-lens.lifted { display: block; }
+/* the rim: a 1px ring whose light fades from the top-left corner */
+.lg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--lg-rim-width, 1px); pointer-events: none;
+  background: var(--lg-rim); opacity: var(--lg-rim-opacity); z-index: 1; transition: opacity .3s;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* the sheen: a broad soft highlight from the same light */
+.lg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: var(--lg-sheen); z-index: -1; }
+
+/* touch light: a button set in glass lights up where the pointer is, most while pressed
+   (glass.js keeps --px / --py at the pointer) */
+.lg button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(90px circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, .38), transparent 65%);
+  transition: opacity .3s; }
+.lg button:hover:not(:disabled)::after { opacity: .55; }
+.lg button:active:not(:disabled)::after { opacity: 1; transition-duration: .08s; }
+
+/* pressed clear glass flexes like gel: a quick squash, then it settles a little larger */
+@keyframes lg-gel { 35% { transform: scale(1.12, .93); } 65% { transform: scale(1.03, 1.07); } 100% { transform: scale(var(--press-scale, 1.06)); } }
+.lg-clear > button:active:not(:disabled) { animation: lg-gel .45s ease-out forwards; }
+
+/* the window in the background: the glass recedes (macOS), its edge and sheen dimmer */
+html.window-inactive { --lg-rim-opacity: .45; }
+html.window-inactive .lg::after { opacity: .5; }
+
+/* Accessibility: System Settings › Accessibility › Display */
+@media (prefers-reduced-transparency: reduce) {
+  .lg, .lg-clear { background: var(--lg-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .lg::after { display: none; }
+}
+html.reduce-transparency .lg, html.reduce-transparency .lg-clear {
+  background: var(--lg-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.reduce-transparency .lg::after { display: none; }
+@media (prefers-contrast: more) {
+  .lg { box-shadow: var(--lg-shadow), 0 0 0 1px rgba(20, 30, 60, .45); }
+  html.dark .lg { box-shadow: var(--lg-shadow), 0 0 0 1px rgba(255, 255, 255, .5); }
+}
+html.increase-contrast .lg { box-shadow: var(--lg-shadow), 0 0 0 1px rgba(20, 30, 60, .45); }
+html.dark.increase-contrast .lg { box-shadow: var(--lg-shadow), 0 0 0 1px rgba(255, 255, 255, .5); }

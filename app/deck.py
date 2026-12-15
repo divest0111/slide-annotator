@@ -1,4 +1,16 @@
-"""The deck being edited: working copy, rendered slides, history and inbox."""
+"""The deck being edited: working copy, rendered slides, history and inbox.
+
+Three places per deck:
+  workspace/<deck>/                         the annotator's scratch: rendered slides, the inbox.
+                                            Made again when needed, safe to delete.
+  <folder of the pptx>/old_versions/        earlier versions as pptx files (<name>_<time>_v<n>.pptx),
+                                            for 退回上一版; only the newest keep_versions are kept.
+  <folder of the pptx>/.slide-annotator/<name>/
+                                            what belongs to this presentation and nobody else: its notes
+                                            (decisions for this deck), the record of edits and of what
+                                            the user rejected or rewrote, and its full log. It sits with
+                                            the presentation, in the user's own project folder.
+"""
 import hashlib
 import json
 import os
@@ -14,6 +26,10 @@ from pptx import Presentation
 from . import config
 
 ACTIVE = config.WORKSPACE / "active.json"
+NOTES = ".slide-annotator"      # next to the pptx: this presentation's own records
+LATEST = "_latest"              # <name>_latest.pptx: the newest edited version, next to the original
+OLD_LATEST = "_edit"            # what earlier versions called it; such a file keeps being used
+VERSIONS = "old_versions"       # next to the pptx: its earlier versions
 RENDER_SCRIPT = Path(__file__).with_name("render.ps1")
 
 
@@ -42,9 +58,8 @@ class Deck:
         self.folder = Path(folder)
         self.render_dir = self.folder / "render"
         self.prev_dir = self.folder / "prev"
-        self.history_dir = self.folder / "history"
         self.inbox_dir = self.folder / "inbox"
-        for d in (self.render_dir, self.prev_dir, self.history_dir, self.inbox_dir):
+        for d in (self.render_dir, self.prev_dir, self.inbox_dir):
             d.mkdir(parents=True, exist_ok=True)
 
     # ---- state ----------------------------------------------------------
@@ -58,6 +73,25 @@ class Deck:
     @property
     def working(self):
         return Path(self.state["working"])
+
+    @property
+    def name(self):
+        """The presentation's name, without the _latest (or _edit) of the working copy."""
+        stem = self.working.stem
+        for suffix in (LATEST, OLD_LATEST):
+            if stem.endswith(suffix):
+                return stem[:-len(suffix)]
+        return stem
+
+    @property
+    def history_dir(self):
+        """Earlier versions, in the user's project next to the presentation (see the module doc)."""
+        return self.working.parent / VERSIONS
+
+    @property
+    def notes_dir(self):
+        """This presentation's own records, in the folder the pptx is in (see the module doc)."""
+        return self.working.parent / NOTES / self.name
 
     @property
     def last_seen(self):
@@ -108,11 +142,12 @@ class Deck:
     # ---- memory of past edits ----------------------------------------------
     @property
     def memory_path(self):
-        return self.folder / "memory.jsonl"
+        return self.notes_dir / "memory.jsonl"
 
     def remember(self, entry):
         """Keep every edit and revert, so later edits can avoid repeating a rejected change."""
         entry = {"time": time.strftime("%Y-%m-%d %H:%M"), **entry}
+        self.notes_dir.mkdir(parents=True, exist_ok=True)
         with open(self.memory_path, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
@@ -173,20 +208,19 @@ def active_deck():
 
 
 def open_deck(pptx_path):
-    """Make a deck the active one. Edits go to <name>_edit.pptx; the original stays untouched."""
+    """Make a deck the active one. Edits go to <name>_latest.pptx; the original stays untouched."""
     source = Path(pptx_path).expanduser().resolve()
     if not source.is_file() or source.suffix.lower() != ".pptx":
         raise FileNotFoundError(f"找不到 pptx 檔案：{source}")
-    if source.stem.endswith("_edit"):
+    if source.stem.endswith((LATEST, OLD_LATEST)):
         working = source
     else:
-        working = source.with_name(f"{source.stem}_edit.pptx")
+        older = source.with_name(f"{source.stem}{OLD_LATEST}.pptx")
+        working = older if older.exists() else source.with_name(f"{source.stem}{LATEST}.pptx")
         if not working.exists():
             shutil.copy2(source, working)
 
-    slug = re.sub(r"[^\w\-]+", "_", working.stem)[:40]
-    digest = hashlib.sha1(str(working).lower().encode()).hexdigest()[:8]
-    deck = Deck(config.WORKSPACE / f"{slug}-{digest}")
+    deck = Deck(workspace_for(working))
     if not deck.state:
         deck.save_state({"source": str(source), "working": str(working), "version": 1,
                          "changed": [], "reply": "", "history": []})
@@ -195,5 +229,109 @@ def open_deck(pptx_path):
         state = deck.state
         state["version"] += 1
         deck.save_state(state)
+    move_old_records(deck)
     write_json(ACTIVE, {"folder": str(deck.folder)})
     return deck
+
+
+def workspace_for(working):
+    """The annotator's own folder for a working copy: its name and a hash of its path."""
+    slug = re.sub(r"[^\w\-]+", "_", working.stem)[:40]
+    digest = hashlib.sha1(str(working).lower().encode()).hexdigest()[:8]
+    return config.WORKSPACE / f"{slug}-{digest}"
+
+
+class RenameError(ValueError):
+    pass
+
+
+def rename_deck(deck, new_name):
+    """Give the presentation a new name. Everything that carries the name moves with it, so its
+    records and earlier versions stay attached to it: the original, the working copy, its records
+    (.slide-annotator/<name>/), its earlier versions (old_versions/<name>_*.pptx) and the
+    annotator's own folder for it. All or nothing: if one move fails, the others are undone."""
+    new = new_name.strip()
+    if new.lower().endswith(".pptx"):
+        new = new[:-5].strip()
+    old = deck.name
+    if not new or new == old:
+        return deck
+    if re.search(r'[\\/:*?"<>|]', new) or new.startswith(".") or len(new) > 120:
+        raise RenameError("名稱不能有 / \\ : * ? \" < > |，也不能以 . 開頭")
+    if new.endswith((LATEST, OLD_LATEST)):
+        raise RenameError(f"名稱不能以 {LATEST} 結尾")
+    state = deck.state
+    working, source = deck.working, Path(state["source"])
+    here = working.parent
+    suffix = working.stem[len(old):]                                  # _latest, _edit, or nothing
+    new_working = here / f"{new}{suffix}.pptx"
+    new_source = new_working if source == working else source.with_name(f"{new}.pptx")
+    moves = []                                                        # (from, to), in order
+    if source != working and source.exists():
+        moves.append((source, new_source))
+    moves.append((working, new_working))
+    records = here / NOTES / old
+    if records.is_dir():
+        moves.append((records, here / NOTES / new))
+    # Earlier versions belong to the presentation by their name (<name>_<time>_v<n>.pptx, or the
+    # older <name>_v<n>.pptx), whichever record lists them, so every one of them is renamed.
+    renamed = {}
+    version = re.compile(re.escape(old) + r"(_(?:\d{8}-\d{4}_)?v\d+\.pptx)")
+    if deck.history_dir.is_dir():
+        for file in sorted(deck.history_dir.iterdir()):
+            match = version.fullmatch(file.name)
+            if match:
+                renamed[file.name] = new + match.group(1)
+                moves.append((file, deck.history_dir / renamed[file.name]))
+    new_folder = workspace_for(new_working)
+    moves.append((deck.folder, new_folder))
+    taken = [to.name for frm, to in moves if to.exists() and frm.exists()]
+    if taken:
+        raise RenameError(f"已經有同名的檔案：{taken[0]}")
+    done = []
+    try:
+        for frm, to in moves:
+            if frm.exists():
+                frm.rename(to)
+                done.append((frm, to))
+    except OSError as exc:
+        for frm, to in reversed(done):
+            to.rename(frm)
+        raise RenameError(f"改名失敗：{exc}") from None
+    renamed_deck = Deck(new_folder)
+    state.update(source=str(new_source), working=str(new_working))
+    for entry in state.get("history", []):
+        entry["file"] = renamed.get(entry["file"], entry["file"])
+    if state.get("round") and state["round"].get("file") in renamed:
+        state["round"]["file"] = renamed[state["round"]["file"]]
+    renamed_deck.save_state(state)
+    write_json(ACTIVE, {"folder": str(new_folder)})
+    return renamed_deck
+
+
+def move_old_records(deck):
+    """Earlier versions kept a deck's records in the annotator's own folder, shared by every deck.
+    They belong with the presentation: move them there once."""
+    profile = config.ROOT / "profile"
+    moves = [(deck.folder / "memory.jsonl", deck.memory_path),
+             (profile / "decks" / f"{deck.name}.md", deck.notes_dir / "notes.md")]
+    for old, new in moves:
+        if old.exists() and not new.exists():
+            new.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(old), str(new))
+    old_history = deck.folder / "history"
+    if old_history.is_dir():
+        state = deck.state
+        renamed = {}
+        for entry in state.get("history", []):
+            old = old_history / entry["file"]
+            if old.exists():
+                new_name = f"{deck.name}_{entry['file']}"      # v0003.pptx -> 簡報_v0003.pptx
+                deck.history_dir.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(old), str(deck.history_dir / new_name))
+                renamed[entry["file"]] = new_name
+                entry["file"] = new_name
+        if state.get("round") and state["round"].get("file") in renamed:
+            state["round"]["file"] = renamed[state["round"]["file"]]
+        deck.save_state(state)
+        shutil.rmtree(old_history, ignore_errors=True)

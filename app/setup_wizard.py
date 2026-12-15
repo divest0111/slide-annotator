@@ -109,7 +109,7 @@ def install_remote(url, key, model):
     server = RemoteVoice(url, key, model)
     if not server.reachable():
         print("注意：現在連不上語音伺服器（可能要先連上它所在的網路或 VPN）。")
-        print("      設定已經存好，連得上的時候標註台會自動出現「說話」按鈕。")
+        print(f"      設定已經存好，連得上的時候{config.APP}會自動出現「說話」按鈕。")
     else:
         try:
             server.check()

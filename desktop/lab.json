@@ -1,0 +1,6 @@
+{
+  "voice": {
+    "url": "https://seda.ee.ncku.edu.tw/asr",
+    "model": "qwen"
+  }
+}

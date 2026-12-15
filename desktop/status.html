@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self' 'unsafe-inline'; img-src data:">
+  <title></title>
+  <!-- the annotator's own design system (copied from app/web by scripts/ui.mjs) -->
+  <link rel="stylesheet" href="ui/base.css">
+  <link rel="stylesheet" href="ui/glass.css">
+  <link rel="stylesheet" href="pages.css">
+  <script src="ui/glass.js"></script>
+</head>
+<body class="status">
+  <main id="box" class="status-box">
+    <span class="app-mark"><span data-icon="slide" data-size="24"></span></span>
+    <h1 id="title"></h1>
+    <p id="message" class="muted"></p>
+    <pre id="detail" class="log" hidden></pre>
+    <div id="actions" class="line"></div>
+  </main>
+  <script src="ui/icons.js"></script>
+  <script>
+    "use strict";
+    // Starting up, or what went wrong and what to do about it. main.js says what to show.
+    const $ = (id) => document.getElementById(id);
+    document.title = window.desktop.appName;      // from app/brand.json
+    window.desktop.status().then((status) => {
+      if (!status) return;
+      $("box").classList.toggle("busy", Boolean(status.busy));
+      $("title").textContent = status.title;
+      $("message").textContent = status.message || "";
+      $("detail").textContent = status.detail || "";
+      $("detail").hidden = !status.detail;
+      (status.actions || []).forEach(([id, label], i) => {
+        const button = document.createElement("button");
+        if (i === 0) button.className = "primary";      // the first action is the likely one
+        button.textContent = label;
+        button.onclick = () => window.desktop.act(id);
+        $("actions").append(button);
+      });
+    });
+  </script>
+</body>
+</html>
