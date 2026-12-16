@@ -66,7 +66,6 @@ img.sample { display: block; width: calc(100% - 32px); max-width: 420px; margin:
   box-shadow: 0 0 0 .5px var(--hairline), 0 10px 24px -14px rgba(20, 30, 70, .45); }
 .meter { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; width: 120px; }
 .meter i { display: block; height: 100%; background: var(--green); }
-button.busy { opacity: .6; cursor: progress; }
 
 /* first run: one step at a time, with 上一步／下一步 */
 .welcome-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }

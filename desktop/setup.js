@@ -65,26 +65,19 @@ const segmented = (options, value, onChoose) =>
   Kit.segmented({ options: options.map(([value, label]) => ({ value, label })), value, onChoose });
 
 // Runs an action of main.js with the clicked button shown as busy and its output under `box`.
-async function act(target, action, params, box) {
-  if (target?.classList.contains("busy")) return null;
-  const old = target?.textContent;
-  if (target) {
-    target.classList.add("busy");
-    target.textContent = "處理中…";
-  }
-  if (box) {
-    logBox = el("pre", { class: "log scrolls" });
-    box.append(logBox);
-  }
-  try {
-    return await window.desktop.setup(action, params);
-  } finally {
-    logBox = null;
-    if (target) {
-      target.classList.remove("busy");
-      target.textContent = old;
+function act(target, action, params, box) {
+  const run = async () => {
+    if (box) {
+      logBox = el("pre", { class: "log scrolls" });
+      box.append(logBox);
     }
-  }
+    try {
+      return await window.desktop.setup(action, params);
+    } finally {
+      logBox = null;
+    }
+  };
+  return target ? Kit.busy(target, run, "處理中…") : run();
 }
 window.desktop.onLog((line) => {
   if (!logBox) return;
@@ -500,6 +493,7 @@ function renderStep() {
   $("pane").replaceChildren(current.part());
   $("back").hidden = step === 0;
   $("next").textContent = step === list.length - 1 ? "開始使用" : "下一步";
+  if (!current.blocked?.()) $("footMsg").textContent = "";     // what held 下一步 back is done
 }
 
 $("back").onclick = () => { step = Math.max(0, step - 1); $("footMsg").textContent = ""; render(); };

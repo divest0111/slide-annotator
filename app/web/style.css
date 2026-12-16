@@ -142,20 +142,24 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 
 /* ---- comment composer -------------------------------------------------------------- */
 .composer { display: flex; flex-direction: column; gap: 11px; }
-#selection { display: flex; gap: 7px; align-items: flex-start; font-size: 13px; min-height: 22px; }
+#selection { display: flex; flex-wrap: wrap; gap: 7px; align-items: flex-start; font-size: 13px; min-height: 22px;
+  position: relative; padding-right: 31px; }
+#selection:empty { display: none; }     /* 整體方向 picks parts instead; no blank row */
 #selection > * { animation: blurIn .3s var(--ease) both; }
 #selection > *:nth-child(2) { animation-delay: .04s; }
 #selection > *:nth-child(3) { animation-delay: .08s; }
-#selection button { margin-left: auto; width: 24px; height: 24px; }
+#selection button { position: absolute; top: -1px; right: 0; width: 24px; height: 24px; }   /* stays put while the rest wraps */
 /* chips and tags: set into the panel */
 .chip, .kind { display: inline-flex; align-items: center; white-space: nowrap; border-radius: 999px;
   font-family: var(--display); font-weight: 600; letter-spacing: .03em; color: var(--text);
   background: var(--inlay-bg); box-shadow: var(--inlay-shadow); }
 .chip { gap: 5px; padding: 1px 9px; font-size: 12px; line-height: 20px; }
 .chip .svg { opacity: .8; }
-.chip.page { font-weight: 500; color: var(--muted); }
+/* plain words only (a page, the parts picked), so a long one is cut short instead of running past its row */
+.chip.page { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--muted); }
 .chip.on, .chip.global { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-soft); }
-.quote { flex: 1; min-width: 0; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis;
+/* the quoted words take a line of their own once less than 9em is left beside the chips */
+.quote { flex: 1 1 9em; min-width: 0; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.5; padding: 1px 0 0 8px; border-left: 1px solid var(--line-strong); }
 .range { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); flex-wrap: wrap; animation: blurIn .3s var(--ease); }
 .range input[type=number] { width: 56px; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--radius-control); padding: 2px 9px; }
@@ -201,8 +205,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   text-align: center; margin-top: 1px; }
 #list li.globalItem .num { border-color: var(--accent); color: var(--accent); }
 #list .body { flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
-#list .meta { display: flex; gap: 5px; align-items: center; min-width: 0; }
-#list .meta .quote { -webkit-line-clamp: 1; border: 0; padding-left: 2px; }
+#list .meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
+#list .meta .quote { -webkit-line-clamp: 1; border: 0; padding-left: 0; }
 #list .text { word-break: break-word; }
 #list .acts { display: flex; flex-direction: column; gap: 2px; opacity: .35; transition: opacity .2s; }
 #list li:hover .acts, #list li.editing .acts { opacity: 1; }

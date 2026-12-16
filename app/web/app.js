@@ -600,7 +600,7 @@ $("cancelNotes").onclick = () => {
   editingNotes = false;
   drawNotes();
 };
-$("saveNotes").onclick = async () => {
+$("saveNotes").onclick = () => Kit.busy($("saveNotes"), async () => {
   try {
     await post("/api/edit", { ops: [{ op: "set_notes", slide: current, text: $("notesText").value }] });
     editingNotes = false;
@@ -609,7 +609,7 @@ $("saveNotes").onclick = async () => {
   } catch (error) {
     toast(error.message, true, 5000);
   }
-};
+}, "儲存中…");
 
 // ---- what Claude changed ----------------------------------------------------
 const KINDS = {
@@ -883,7 +883,9 @@ function renderList(flashLast = false) {
     kind.append(svg(targetIcon(item), 12), document.createTextNode(targetName(item)));
     if (item.target === "deck") {
       li.classList.add("globalItem");
-      meta.append(kind, el("span", "chip page", rangeName(item)));
+      const range = el("span", "chip page", rangeName(item));
+      range.title = range.textContent;
+      meta.append(kind, range);
     } else {
       meta.append(el("span", "chip page", `第 ${item.slide} 頁`), kind);
     }
@@ -1336,9 +1338,7 @@ function openDeckDialog() {
 $("openDeck").onclick = openDeckDialog;
 $("openClose").onclick = () => openDialog.close();
 
-$("browse").onclick = async () => {
-  const button = $("browse");
-  button.disabled = true;
+$("browse").onclick = () => Kit.busy($("browse"), async () => {
   $("openMsg").textContent = "請在跳出的視窗選擇簡報…";
   try {
     const { path } = await post("/api/pick");
@@ -1346,10 +1346,8 @@ $("browse").onclick = async () => {
     $("openMsg").textContent = "";
   } catch (error) {
     $("openMsg").textContent = error.message;
-  } finally {
-    button.disabled = false;
   }
-};
+});
 
 $("openForm").onsubmit = async (event) => {
   event.preventDefault();
@@ -1358,21 +1356,19 @@ $("openForm").onsubmit = async (event) => {
     $("openMsg").textContent = "請先選擇或貼上 pptx 路徑。";
     return;
   }
-  const go = $("openGo");
-  go.disabled = true;
   $("openMsg").classList.remove("error");
   $("openMsg").textContent = "正在用 PowerPoint 轉成圖片，簡報越長越久，請稍候…";
-  try {
-    const result = await post("/api/open", { path });
-    openDialog.close();
-    toast(`已開啟 ${result.deck}`);
-    await poll();
-  } catch (error) {
-    $("openMsg").classList.add("error");
-    $("openMsg").textContent = error.message;
-  } finally {
-    go.disabled = false;
-  }
+  Kit.busy($("openGo"), async () => {
+    try {
+      const result = await post("/api/open", { path });
+      openDialog.close();
+      toast(`已開啟 ${result.deck}`);
+      await poll();
+    } catch (error) {
+      $("openMsg").classList.add("error");
+      $("openMsg").textContent = error.message;
+    }
+  });
 };
 
 // For the desktop app (File > Open, a file dropped on the window or the Dock icon).

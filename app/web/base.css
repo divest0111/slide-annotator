@@ -139,6 +139,7 @@ button:not(.lg):hover:not(:disabled) { background: var(--btn-hover-bg); border-c
 /* pressed: shrinks a little; glass controls grow instead, as Liquid Glass does (--press-scale) */
 button:active:not(:disabled) { transform: scale(var(--press-scale, .965)); }
 button:disabled { opacity: .4; cursor: default; }
+button.busy { opacity: .6; cursor: progress; }      /* Kit.busy: its work is running */
 /* the keyboard's place: a ring around the control, outside its own edge and shadow, as macOS draws it */
 button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 input:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); }

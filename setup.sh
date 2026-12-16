@@ -63,4 +63,5 @@ set --
 [ -n "$punctuation" ] && set -- "$@" --punctuation "$punctuation"
 [ -n "$voice_url" ] && set -- "$@" --voice-url "$voice_url"
 [ -n "$voice_model" ] && set -- "$@" --voice-model "$voice_model"
-exec "$python" -m app.setup_wizard "$@"
+"$python" -m app.setup_wizard "$@"
+echo "To change the modules, run setup.sh again."

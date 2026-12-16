@@ -29,7 +29,9 @@
     part("危險的", () => Kit.button({ label: "退回上一版", icon: "undo", kind: "ghost danger" })),
     part("只有圖示", () => Kit.button({ icon: "gear", iconSize: 17, kind: "icon", title: "設定" })),
     part("小的", () => Kit.button({ label: "套用", kind: "small" })),
-    part("不能按", () => Kit.button({ label: "說話", icon: "mic", disabled: true })));
+    part("不能按", () => Kit.button({ label: "說話", icon: "mic", disabled: true })),
+    part("要等的（按一下看）", () => Kit.button({ label: "儲存講稿", kind: "primary",
+  onClick: (event) => Kit.busy(event.currentTarget, () => new Promise((done) => setTimeout(done, 2000)), "儲存中…") })));
 
   onPage("膠囊  Kit.capsule（玻璃，直接放在頁面上）",
     part("一組相關的按鈕", () => Kit.capsule([Kit.button({ label: "開啟簡報", icon: "folder", kind: "ghost" }),

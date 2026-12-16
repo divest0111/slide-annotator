@@ -1,4 +1,4 @@
-"""Choose, install and download the optional modules. Called by setup.ps1 (setup.sh on macOS)."""
+"""Choose, install and download the optional modules. Called by the desktop app and by setup.ps1 (setup.sh on macOS)."""
 import argparse
 import os
 import platform
@@ -33,7 +33,6 @@ if MAC:
         "remote": (None, "用共用的語音伺服器辨識（見 server/asr）：不下載模型，這台電腦只負責錄音。需要伺服器網址和金鑰"),
         "none": (None, "不安裝語音模型（打字，或用 macOS 內建的聽寫：按兩下 Fn／🌐 鍵）"),
     }
-SETUP_SCRIPT = "setup.sh" if MAC else "setup.ps1"
 
 PUNCT_NAME = "sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8"
 PUNCT_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
@@ -215,7 +214,6 @@ def main():
 
     print("\n=== 安裝完成 ===")
     print(f"語音：{cfg['voice']['name']}，標點：{'開' if cfg['punctuation']['enabled'] else '關'}")
-    print(f"想更換模組，再執行一次 {SETUP_SCRIPT} 即可。")
 
 
 if __name__ == "__main__":

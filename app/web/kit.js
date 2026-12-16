@@ -10,6 +10,8 @@
 //                                                          (an icon over a label); glass: on clear glass
 //   Kit.branches(items)                                    what belongs to the item above: put it right after that
 //                                                          item, and a line joins each of these to it
+//   Kit.busy(button, work, label)                          a button's slow work (an async function): until it ends the
+//                                                          button takes no second press, and says `label` if given
 //
 // How a control looks is base.css (shape, colour) and glass.css (material); how it moves is
 // glass.js (the chosen segment's light glides, and lifts off as a lens when held). All three go by
@@ -72,6 +74,21 @@
     if (onChoose) control.addEventListener("choose", (event) => onChoose(event.detail.value));
     return control;
   }
+  async function busy(control, work, label) {
+    if (control.classList.contains("busy")) return null;
+    const text = label && [...control.childNodes].findLast((node) => node.nodeType === Node.TEXT_NODE);
+    const usual = text?.data;
+    control.classList.add("busy");
+    control.setAttribute("aria-busy", "true");
+    if (text) text.data = label;
+    try {
+      return await work();
+    } finally {
+      control.classList.remove("busy");
+      control.removeAttribute("aria-busy");
+      if (text) text.data = usual;
+    }
+  }
   // one listener for every segmented control there is or will be
   document.addEventListener("click", (event) => {
     const segment = event.target.closest?.(".seg > button");
@@ -85,5 +102,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", adopt);
   else adopt();
 
-  window.Kit = { button, capsule, segmented, branches, choose, chosen, flag };
+  window.Kit = { button, capsule, segmented, branches, busy, choose, chosen, flag };
 })();

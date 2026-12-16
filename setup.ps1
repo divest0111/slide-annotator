@@ -40,4 +40,5 @@ if ($Punctuation) { $wizardArgs += '--punctuation', $Punctuation }
 if ($VoiceUrl) { $wizardArgs += '--voice-url', $VoiceUrl }
 if ($VoiceModel) { $wizardArgs += '--voice-model', $VoiceModel }
 & $venvPython -m app.setup_wizard @wizardArgs
-exit $LASTEXITCODE
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Write-Host 'To change the modules, run setup.ps1 again.'
