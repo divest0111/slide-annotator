@@ -197,7 +197,7 @@ class Deck:
 # settings' PowerPoint pane.
 RENDER_PROBLEMS = [
     (("-1743", "not authorized", "未獲授權", "不允許"), "沒有控制 PowerPoint 的權限：在「自動化」打開 PowerPoint"),
-    (("operation not permitted", "permission denied", "沒有權限"), "macOS 擋下了：允許「取用其他 App 的資料」後重開 App"),
+    (("operation not permitted", "permission denied", "沒有權限"), "macOS 擋下了：到設定打開「取用其他 App 的資料」"),
     (("巨集", "macro"), "PowerPoint 沒有啟用巨集：再試一次，問的時候按「啟用巨集」"),
     (("找不到 microsoft powerpoint", "not found"), "找不到 Microsoft PowerPoint"),
 ]
