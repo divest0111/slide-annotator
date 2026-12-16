@@ -14,13 +14,13 @@ header::before { content: ""; position: absolute; inset: 0 0 -16px 0; z-index: -
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -2px 4px rgba(20, 20, 90, .35), 0 6px 14px -6px rgba(61, 90, 254, .6); }
 /* the presentation's name: a quiet button; clicked, a field in its place to rename it */
 .title, .titleField { font: 600 14px/1.3 var(--display); letter-spacing: .01em; min-width: 0; max-width: min(46vw, 560px); }
-.title { display: block; padding: 4px 8px; margin-left: -8px; border-radius: 8px; overflow: hidden; text-overflow: ellipsis;
+.title { display: block; padding: 4px 8px; margin-left: -8px; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; text-align: left; cursor: text;
   --btn-bg: transparent; --btn-line: transparent; --btn-shadow: none; --btn-blur: none;
   --btn-hover-bg: var(--track); --btn-hover-line: transparent; }
 .title:disabled { opacity: 1; cursor: default; }
 .title:active:not(:disabled) { transform: none; }
-.titleField { flex: 1; padding: 3px 8px; margin-left: -8px; border-radius: 8px; color: var(--text);
+.titleField { flex: 1; padding: 3px 8px; margin-left: -8px; border-radius: var(--radius-control); color: var(--text);
   background: var(--field-focus); border: 1px solid var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); outline: none; }
 .headActions { display: flex; gap: 8px; align-items: center; }
 header button { white-space: nowrap; }
@@ -66,8 +66,8 @@ aside { grid-area: side; display: flex; flex-direction: column; position: sticky
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 
 /* ---- panels -------------------------------------------------------------------- */
-/* One radius for every panel; what sits inside uses smaller radii, concentric with it. */
-.card { position: relative; padding: 14px; border-radius: var(--radius); }
+/* One radius for every panel; the boxes in it are concentric with it (--radius-in, base.css). */
+.card { position: relative; padding: var(--pad); border-radius: var(--radius); }
 .cardHead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; position: relative; }
 .cardTitle { font: 600 13.5px/1.3 var(--display); display: inline-flex; align-items: center; gap: 8px; letter-spacing: .02em; }
 .cardTitle .svg { color: var(--muted); }
@@ -84,6 +84,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   --btn-bg: transparent; --btn-hover-bg: transparent; --btn-blur: none; --btn-shadow: var(--thumb-ring);
   transform: scale(var(--s, 1)); transform-origin: center; will-change: transform; z-index: 0;
   transition: transform .22s cubic-bezier(.2, .8, .2, 1), box-shadow .3s var(--ease); }
+.thumb { scroll-margin: 24px; }       /* brought into view with room for its ring: the first and the last scroll to the very end */
 .thumb:hover { z-index: 2; }
 .thumb:active:not(:disabled) { transform: scale(var(--s, 1)); }
 /* the current slide's ring is also where the keyboard is (↑↓ move both), as in a macOS list */
@@ -101,15 +102,9 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 
 /* ---- slide ----------------------------------------------------------------------- */
 .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; min-height: 34px; }
-.pager { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; --press-scale: 1.08; }
 #slideNo { min-width: 72px; text-align: center; font: 13px var(--display); color: var(--faint); }
 #slideNo b { color: var(--text); font-weight: 600; font-size: 14px; }
 .slideTools { margin-left: auto; display: flex; gap: 6px; align-items: center; }
-/* 修改前／修改後: a capsule whose lit half is the version shown */
-.toggle { padding: 2px; gap: 0; border: 0; border-radius: 999px; }
-.toggle span { padding: 3px 11px; border-radius: 999px; font-size: 12.5px; color: var(--faint); transition: all .3s var(--ease); }
-.toggle span:last-child, .toggle.before span:first-child { background: var(--seg-on); color: var(--text); box-shadow: var(--seg-on-shadow); }
-.toggle.before span:last-child { background: transparent; color: var(--faint); box-shadow: none; }
 #stage { position: relative; background: #fff; border-radius: 12px; line-height: 0; user-select: none; touch-action: none;
   box-shadow: var(--stage-shadow); overflow: hidden; }
 #slideImg { width: 100%; transform-origin: center; }
@@ -147,13 +142,6 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 
 /* ---- comment composer -------------------------------------------------------------- */
 .composer { display: flex; flex-direction: column; gap: 11px; }
-/* 精修／整體方向: a segmented control (base.css), in two equal columns */
-.modes { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 12px; background: var(--track); --seg-radius: 9px; }
-.modes button { padding: 6px 8px; font-size: 13px; border: 0; border-radius: 9px; color: var(--muted);
-  --btn-bg: transparent; --btn-hover-bg: transparent; --btn-shadow: none; }
-.modes button:hover:not(:disabled) { color: var(--text); }
-.modes button.on { color: var(--text); font-weight: 600; }
-.modes button.on .svg { color: var(--accent); }
 #selection { display: flex; gap: 7px; align-items: flex-start; font-size: 13px; min-height: 22px; }
 #selection > * { animation: blurIn .3s var(--ease) both; }
 #selection > *:nth-child(2) { animation-delay: .04s; }
@@ -170,7 +158,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .quote { flex: 1; min-width: 0; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.5; padding: 1px 0 0 8px; border-left: 1px solid var(--line-strong); }
 .range { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); flex-wrap: wrap; animation: blurIn .3s var(--ease); }
-.range input[type=number] { width: 56px; background: var(--sunken); border: 1px solid var(--line); border-radius: 7px; padding: 2px 7px; }
+.range input[type=number] { width: 56px; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--radius-control); padding: 2px 9px; }
 .range input[type=radio] { accent-color: var(--accent); margin: 0 2px 0 0; }
 .range label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
 #tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -201,7 +189,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 
 /* ---- comments waiting to be sent -------------------------------------------------- */
 #list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; position: relative; }
-#list li { display: flex; gap: 10px; padding: 9px 9px 9px 10px; border-radius: 10px;
+#list li { display: flex; gap: 10px; padding: 9px 9px 9px 10px; border-radius: var(--radius-in);
   background: var(--inlay-bg); box-shadow: var(--inlay-shadow);
   animation: blurIn .35s var(--ease); transition: background .2s, transform .25s var(--ease); }
 #list li:hover { background: var(--inlay-hover); }
@@ -223,7 +211,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 #list .acts button.del { --btn-hover-bg: var(--red-soft); }
 #list .acts button.del:hover { color: var(--red); }
 .sendBar { flex: none; padding: 4px 0 2px; }
-#send { width: 100%; padding: 11px 14px; font-size: 14.5px; border-radius: 12px; }
+#send { width: 100%; padding: 11px 14px; font-size: 14.5px; }
 
 /* ---- what Claude just changed ------------------------------------------------------ */
 .changesCard { animation: blurIn .45s var(--ease); }
@@ -241,7 +229,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .reply { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); border-left: 2px solid var(--green-line); padding-left: 9px; position: relative; }
 .reply:empty { display: none; }
 #changeList { margin: 0; padding: 4px 6px 4px 4px; list-style: none; display: flex; flex-direction: column; gap: 7px; max-height: 28vh; overflow: auto; position: relative; }
-#changeList li { padding: 8px 10px; border-radius: 10px; cursor: pointer; font-size: 13px; transform-origin: center;
+#changeList li { padding: 8px 10px; border-radius: var(--radius-in); cursor: pointer; font-size: 13px; transform-origin: center;
   background: var(--inlay-bg); box-shadow: var(--inlay-shadow);
   animation: blurIn .4s var(--ease) both; transition: background .2s, transform .25s var(--ease); }
 #changeList li:hover { transform: scale(1.025); }
@@ -292,8 +280,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .openDlg::backdrop { background: rgba(10, 10, 20, .38); backdrop-filter: blur(3px); }
 .openDlg .cardHead { justify-content: space-between; }
 .pathRow { display: flex; gap: 8px; }
-.pathRow input { flex: 1; min-width: 0; padding: 8px 11px; background: var(--sunken); border: 1px solid var(--line);
-  border-radius: var(--radius-s); outline: none; }
+.pathRow input { flex: 1; min-width: 0; padding: 8px 13px; background: var(--sunken); border: 1px solid var(--line);
+  border-radius: var(--radius-control); outline: none; }
 .pathRow input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .recentTitle { margin: 14px 0 6px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
 #recentList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow-y: auto; overflow-x: hidden; }

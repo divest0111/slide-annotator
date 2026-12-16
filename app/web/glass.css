@@ -70,7 +70,7 @@ html.dark {
 
 /* pressed clear glass flexes like gel: a quick squash, then it settles a little larger */
 @keyframes lg-gel { 35% { transform: scale(1.12, .93); } 65% { transform: scale(1.03, 1.07); } 100% { transform: scale(var(--press-scale, 1.06)); } }
-.lg-clear > button:active:not(:disabled) { animation: lg-gel .45s ease-out forwards; }
+.lg-clear:not(.dragging) > button:active:not(:disabled) { animation: lg-gel .45s ease-out forwards; }
 
 /* the window in the background: the glass recedes (macOS), its edge and sheen dimmer */
 html.window-inactive { --lg-rim-opacity: .45; }

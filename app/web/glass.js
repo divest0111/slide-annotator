@@ -52,9 +52,8 @@
   }, { passive: true });
 
   // ---- segmented controls: the selection glides to the chosen segment, like a drop of glass ----
-  // Any element with class "seg" or "modes", or marked data-glide: its child with class "on" is the
-  // chosen one.
-  const GLIDES = ".seg, .modes, [data-glide]";
+  // Every segmented control (class "seg", base.css): its child with class "on" is the chosen one.
+  const GLIDES = ".seg";
   const glides = new WeakMap();
   function glide(group) {
     let drop = glides.get(group);
@@ -81,28 +80,46 @@
     drop.style.top = `${on.offsetTop}px`;
   }
   // Pressed, the selection lifts off as a lens of clear glass (iOS 26 tab bars): a little larger
-  // than the bar, standing out above and below it, it follows the pointer a touch behind and shows
-  // what is under it larger, bent and colour-split at its rim; the segments under it light up.
-  // Let go, it settles on the nearest segment and picks it. A tap is the same, without the slide.
+  // than the bar, standing out above and below it, it melts what is under it into its rim, split
+  // into colours there; the segments under it look chosen and grow (base.css).
+  // It lifts where the selection is and flies to the segment pressed, landing on its middle
+  // wherever in it the press was; dragged, it moves as far as the pointer does. Let go, the
+  // segment under its middle is chosen at once, and the lens flies on to that segment's middle
+  // and sinks back into the selection. So a tap sends it from the old choice to the new one, over
+  // the segments between (as on iOS; it never rests off a segment's middle but in a drag).
   // Keyboard choice is unchanged (the segments are buttons).
   // The lens is glass like any other (class "lg", refraction below), and so it sits on the page,
   // not in the group: glass inside glass sees only the group's own layer, not what is behind it.
-  // sizes measured on iOS 26 (Threads' tab bar, held): 1.26 of the selection's width, 1.2 of the bar's height
-  const LENS_WIDTH = 1.26, LENS_HEIGHT = 1.2, LENS_LAG = .32;     // lag: the share of the way it closes each frame
+  // Its size, measured on iOS 26 (Threads' tab bar, held: selection 84 pt wide in a bar 61 pt tall,
+  // lens 106 x 73 pt): 1.2 of the bar's height, and wider than a segment by .36 of the bar's
+  // height. Both go by the bar's height: a wide segment in a low bar gets a lens that fits it.
+  const LENS_WIDER = .36, LENS_HEIGHT = 1.2;
+  // It moves on a spring, a little behind and settling with a slight overshoot, and is drawn out
+  // along its way by its speed (a fifth longer at most, and half as much thinner).
+  const LENS_PULL = 1200, LENS_DRAG = 55;       // per s² and per s: stiffness and damping
+  const LENS_STRETCH = 1 / 8000, LENS_STRETCH_MOST = .2;      // per px/s
   let lens = null;                              // one per page, shown while a selection is held
+  let landNow = null;                           // while it flies to its segment after a release: ends that at once
 
   function drag(group, drop, event) {
+    if (event.button !== 0) return;
+    landNow?.();                                // a new press takes the lens over
     const on = group.querySelector(":scope > .on");
-    if (event.button !== 0 || group.classList.contains("dragging") || !on ||
-        matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (group.classList.contains("dragging") || !on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const items = [...group.children].filter((c) => c !== drop && c.tagName === "BUTTON" && !c.disabled);
     if (!items.length) return;
     event.preventDefault();
     const bar = group.getBoundingClientRect(), chosen = on.getBoundingClientRect();
-    const width = Math.round(chosen.width * LENS_WIDTH), height = Math.round(bar.height * LENS_HEIGHT);
+    const rects = items.map((item) => item.getBoundingClientRect());       // before any grows under the lens
+    const centres = rects.map((r) => r.left + r.width / 2);
+    const first = Math.min(...centres), last = Math.max(...centres);
+    const nearest = (x) => centres.reduce((best, c, i) => Math.abs(x - c) < Math.abs(x - centres[best]) ? i : best, 0);
+    // as wide as suits the widest segment, so every label fits in its flat middle
+    const widest = Math.max(...rects.map((r) => r.width));
+    const width = Math.round(widest + bar.height * LENS_WIDER), height = Math.round(bar.height * LENS_HEIGHT);
     const top = Math.round(bar.top + (bar.height - height) / 2);
     const barRadius = parseFloat(getComputedStyle(group).borderTopLeftRadius) || 0;
-    const radius = barRadius >= bar.height / 2 - 1 ? height / 2 : barRadius * LENS_HEIGHT;   // a capsule stays one
+    const radius = Math.min(barRadius, bar.height / 2) + (height - bar.height) / 2;     // concentric with the bar
     if (!lens) {
       lens = document.createElement("span");
       lens.className = "lg lg-lens";
@@ -110,35 +127,59 @@
       document.body.append(lens);
     }
     lens.getAnimations().forEach((a) => a.cancel());
+    // the middle its rim keeps out of: the widest label, as large as it gets under the lens
+    const zoom = parseFloat(getComputedStyle(group).getPropertyValue("--lens-zoom")) || 1;
+    const span = (item) => { const all = document.createRange(); all.selectNodeContents(item); return all.getBoundingClientRect().width; };
+    lens.dataset.flat = Math.ceil(Math.max(...items.map(span)) * zoom);
     Object.assign(lens.style, { width: `${width}px`, height: `${height}px`, top: `${top}px`,
       borderRadius: `${radius}px`, opacity: "" });
-    const nearest = (x) => items.reduce((best, item) => {
-      const r = item.getBoundingClientRect(), d = Math.abs(x - (r.left + r.width / 2));
-      return d < best.d ? { item, d } : best;
-    }, { item: null, d: Infinity }).item;
-    const centres = items.map((item) => { const r = item.getBoundingClientRect(); return r.left + r.width / 2; });
-    let left = 0, goal = 0, frame = 0;
-    const put = () => {
-      lens.style.left = `${Math.round(left)}px`;
-      // every segment whose middle is under the lens looks chosen, the nearest one always
-      const middle = left + width / 2, near = nearest(middle);
-      items.forEach((item, i) => item.classList.toggle("under", item === near || Math.abs(centres[i] - middle) < width * .42));
-      // the hidden drop keeps up, so on letting go it glides on from here
-      drop.style.transform = `translateX(${middle - bar.left - group.clientLeft - drop.offsetWidth / 2}px)`;
-    };
-    const follow = () => {
-      left += (goal - left) * LENS_LAG;
-      if (Math.abs(goal - left) < .4) left = goal;
-      put();
-      frame = left === goal ? 0 : requestAnimationFrame(follow);
-    };
-    const place = (x, jump) => {
-      goal = Math.min(Math.max(x - width / 2, bar.left - 6), bar.right - width + 6);
-      if (jump) { left = goal; put(); } else if (!frame) frame = requestAnimationFrame(follow);
-    };
-    // the lens's own edges in it, for growing out of and shrinking into a segment
+
+    // where the lens is (its left edge), where it is going, how fast; "landing": the segment it
+    // flies to once let go
+    let left = chosen.left + chosen.width / 2 - width / 2, goal = left, speed = 0, frame = 0, before = 0, landing = null;
+    const whole = `inset(0 round ${radius}px)`;
+    // a segment's edges within the lens, for growing out of it and shrinking into it
     const inset = (r) => `inset(${r.top - top}px ${left + width - r.right}px ${top + height - r.bottom}px ${r.left - left}px round ${
       parseFloat(getComputedStyle(drop).borderTopLeftRadius) || 0}px)`;
+    const put = () => {
+      const stretch = Math.min(Math.abs(speed) * LENS_STRETCH, LENS_STRETCH_MOST);
+      lens.style.left = `${Math.round(left)}px`;
+      lens.style.transform = stretch ? `scale(${1 + stretch}, ${1 - stretch / 2})` : "";
+      // a segment whose middle is under the lens (not under its rim) looks chosen
+      const middle = left + width / 2;
+      items.forEach((item, i) => item.classList.toggle("under", Math.abs(centres[i] - middle) < width * .42));
+      // the hidden drop keeps up, so it is under the lens when that sinks back into it
+      drop.style.transform = `translateX(${middle - bar.left - group.clientLeft - drop.offsetWidth / 2}px)`;
+    };
+    const land = () => {
+      cancelAnimationFrame(frame);
+      landNow = null;
+      for (const item of items) item.classList.remove("under");
+      group.classList.remove("dragging");
+      lens.style.transform = "";
+      delete drop.dataset.x;
+      delete drop.dataset.w;
+      glide(group);
+      const settled = group.querySelector(":scope > .on");          // the app may have refused the choice
+      const into = rects[items.indexOf(settled)] || (settled || on).getBoundingClientRect();
+      lens.animate([{ clipPath: whole, opacity: 1 }, { clipPath: inset(into), opacity: 0 }],
+        { duration: 200, easing: "ease-in" }).finished.then(() => lens.classList.remove("lifted"), () => {});
+    };
+    const follow = (now) => {
+      const dt = before ? Math.min((now - before) / 1000, 1 / 30) : 1 / 60;
+      before = now;
+      speed += ((goal - left) * LENS_PULL - speed * LENS_DRAG) * dt;
+      left += speed * dt;
+      const there = Math.abs(goal - left) < .4 && Math.abs(speed) < 12;
+      if (there) { left = goal; speed = 0; before = 0; }
+      put();
+      frame = there ? 0 : requestAnimationFrame(follow);
+      if (there && landing) land();
+    };
+    const head = (middle) => {          // its middle never leaves the span from the first segment's to the last's
+      goal = Math.min(Math.max(middle, first), last) - width / 2;
+      if (!frame) frame = requestAnimationFrame(follow);
+    };
 
     try {
       group.setPointerCapture(event.pointerId);
@@ -146,29 +187,23 @@
       // a pointer the browser no longer tracks: the drag still works while it stays over the group
     }
     group.classList.add("dragging");
-    place(event.clientX, true);
+    put();
     lens.classList.add("lifted");
     window.liquidGlass?.refresh(lens);        // its refraction, sized to it, coming on as it lifts
-    lens.animate([{ clipPath: inset(chosen) }, { clipPath: `inset(0 round ${radius}px)` }],
-      { duration: 280, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+    lens.animate([{ clipPath: inset(chosen) }, { clipPath: whole }], { duration: 280, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+    // held by where it was pressed: the pressed segment's middle stays as far from the pointer
+    const grip = event.clientX - centres[nearest(event.clientX)];
+    head(event.clientX - grip);
 
-    const move = (e) => place(e.clientX);
+    const move = (e) => head(e.clientX - grip);
     const end = (e) => {
       group.removeEventListener("pointermove", move);
       group.removeEventListener("pointerup", end);
       group.removeEventListener("pointercancel", end);
-      cancelAnimationFrame(frame);
-      const target = e.type === "pointerup" ? nearest(goal + width / 2) : null;      // where the pointer is
-      for (const item of items) item.classList.remove("under");
-      group.classList.remove("dragging");
-      delete drop.dataset.x;
-      delete drop.dataset.w;
-      // the lens sinks back into the drop, which glides on to the chosen segment
-      const into = (target || on).getBoundingClientRect();
-      lens.animate([{ clipPath: `inset(0 round ${radius}px)`, opacity: 1 }, { clipPath: inset(into), opacity: 0 }],
-        { duration: 220, easing: "ease-in" }).finished.then(() => lens.classList.remove("lifted"), () => {});
-      if (target && !target.classList.contains("on")) target.click();
-      else glide(group);
+      landing = e.type === "pointerup" ? items[nearest(goal + width / 2)] : on;
+      landNow = land;
+      if (!landing.classList.contains("on")) landing.click();       // chosen at once; the lens is still on its way
+      head(landing === on ? chosen.left + chosen.width / 2 : centres[items.indexOf(landing)]);
     };
     group.addEventListener("pointermove", move);
     group.addEventListener("pointerup", end);
@@ -199,10 +234,25 @@
   // Values from the closest web reproductions (kube.io, Liquid Glass Studio, Aave), see DESIGN.md.
   const CLEAR = { bezel: 14, scale: 30, blur: 1, saturate: 1.6, dispersion: .06, range: 1, glint: .9 };   // small controls
   const PANEL = { bezel: 22, scale: 36, blur: 4, saturate: 1.7, dispersion: .05, range: .86, glint: .75 }; // panels with text
-  // the lens a held selection becomes: clear; everything under it larger (measured on iOS: 1.2 to
-  // 1.35; 1.2 keeps a label whole inside a lens 1.26 as wide as its segment); a thick rim that
-  // bends hard and splits colours there, and only there
-  const LENS = { bezel: 16, scale: 56, zoom: 1.2, blur: 0, saturate: 1.4, dispersion: .16, range: 1, glint: 1 };
+  // How the rim bends, by how far in from the edge (0 at the edge, 1 where the rim ends): the share
+  // of the largest bend there.
+  // - squircle: the slope of a convex squircle, y = (1 - (1 - x)^4)^(1/4). Steep at the edge, so the
+  //   rim shows a small mirror image of what is further in: right for glass that lies still.
+  // - melt: falls off as a square. With a bend of half the rim's width at the edge, the rim shows
+  //   its own inner half, drawn out wider and wider toward the edge and never mirrored: what is
+  //   under the lens runs smoothly into its edge, as on iOS, however thin its strokes.
+  const squircle = (u) => Math.min((1 - u) ** 3 * (1 - (1 - u) ** 4) ** -0.75 / 4, 1);
+  const melt = (u) => (1 - u) ** 2;
+  // the lens a held selection becomes: clear and flat in the middle; a rim (18 of 73 pt on iOS)
+  // that melts what is under it into the edge, softly ("haze", px of blur the rim alone gets: the
+  // bend takes whole pixels, and drawn out wide they would show as steps), and splits colours
+  // there. "fit": the most of the lens's height the rim may take, along the top and bottom (a
+  // label stays in the flat middle) and round the two ends (a low lens bends as much there as a
+  // tall one), where it also keeps out of the middle the element asks to be left flat (data-flat,
+  // px: the widest label, set by the drag above). What is under the lens is larger too, but that
+  // is the segments' doing (base.css).
+  const LENS = { bezel: 18, scale: 18, rim: melt, fit: { sides: .25, ends: .5 }, haze: 1.2, blur: 0, saturate: 1.4,
+    dispersion: .16, range: 1, glint: 1 };
   const GLINT_WIDTH = .6, GLINT_SIDE = 0;     // px: the bright line on the rim; how much of it the sides keep
   // Large glass is frosted, not lensed (Apple: bigger glass scatters light more softly). Refraction
   // is also the costly part: drawn on every frame for the whole surface, a wide panel alone halves
@@ -213,29 +263,30 @@
   defs.setAttribute("height", "0");
   defs.setAttribute("aria-hidden", "true");
   defs.style.position = "absolute";
-  const maps = new Map();                   // shape key -> { bend, glint, scale }, shared by equal shapes
+  const maps = new Map();                   // shape key -> { bend, glint, veil, scale }, shared by equal shapes
   const seen = new WeakMap();               // element -> { id, key }
   let count = 0;
 
   const reduced = () => document.documentElement.classList.contains("reduce-transparency") ||
     matchMedia("(prefers-reduced-transparency: reduce)").matches;
 
-  // For a rounded rectangle w x h with radius r, two images:
-  // - bend: how far each pixel looks inward (red = x, green = y, 128 = none). The rim's profile is a
-  //   convex squircle, y = (1 - (1 - x)^4)^(1/4): steep at the edge, meeting the flat middle
-  //   smoothly; the bend follows its slope, up to scale / 2 px at the edge, and is zero in the
-  //   middle. The image holds the bend relative to the largest; "scale" is the feDisplacementMap
-  //   scale that undoes that.
+  // For a rounded rectangle w x h with radius r, images of its rim, "sides" px wide along the top
+  // and bottom and "ends" px wide round the left and right ends:
+  // - bend: how far each pixel looks inward (red = x, green = y, 128 = none): at the edge, half of
+  //   "reach" times the rim's width there; less further in as the rim's profile says (squircle or
+  //   melt, above), none in the middle. The image holds the bend relative to the largest; "scale"
+  //   is the feDisplacementMap scale that undoes that.
   // - glint: the specular highlight, a hairline along the rim, lit from above and as much from
   //   below, fading round the corners to nothing on the sides.
-  function shapeMaps(w, h, r, bezel, scale) {
-    const key = `${w}x${h}x${r}x${bezel}x${scale}`;
+  // - veil (when asked for): where the rim is to be softened, its outer half.
+  function shapeMaps(w, h, r, sides, ends, reach, rim = squircle, veiled = false) {
+    const key = `${w}x${h}x${r}x${sides}x${ends}x${reach}x${rim.name}x${veiled}`;
     if (maps.has(key)) return maps.get(key);
     const make = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
-    const bendCanvas = make(), glintCanvas = make();
-    const bendCtx = bendCanvas.getContext("2d"), glintCtx = glintCanvas.getContext("2d");
-    const bend = bendCtx.createImageData(w, h), glint = glintCtx.createImageData(w, h);
-    const b = bend.data, gl = glint.data;
+    const bendCanvas = make(), glintCanvas = make(), veilCanvas = make();
+    const bendCtx = bendCanvas.getContext("2d"), glintCtx = glintCanvas.getContext("2d"), veilCtx = veilCanvas.getContext("2d");
+    const bend = bendCtx.createImageData(w, h), glint = glintCtx.createImageData(w, h), veil = veilCtx.createImageData(w, h);
+    const b = bend.data, gl = glint.data, ve = veil.data;
     const hx = w / 2 - r, hy = h / 2 - r;
     const offsets = new Float32Array(w * h * 2);
     let most = 0.01;
@@ -250,14 +301,16 @@
         else if (qx > qy) nx = Math.sign(px);
         else ny = Math.sign(py);
         const i = (y * w + x) * 4;
-        // bend: the squircle's slope, scaled so the outermost pixels bend the most
+        // bend: inward along the normal, the most at the edge
+        const bezel = sides + (ends - sides) * nx * nx;                    // the rim's width here
         const u = Math.min(Math.max(depth / bezel, 0.001), 1);
-        const slope = u >= 1 ? 0 : (1 - u) ** 3 * (1 - (1 - u) ** 4) ** -0.75;
-        const m = Math.min(slope / 4, 1);
-        const ox = -nx * m * scale / 2, oy = -ny * m * scale / 2;
+        const m = u >= 1 ? 0 : rim(u) * reach * bezel / 2;
+        const ox = -nx * m, oy = -ny * m;
         offsets[(y * w + x) * 2] = ox;
         offsets[(y * w + x) * 2 + 1] = oy;
         most = Math.max(most, Math.abs(ox), Math.abs(oy));
+        // veil: the outer half of the rim, where the bend draws things out to twice their size and more
+        if (veiled) ve[i + 3] = Math.round(255 * Math.min(Math.max(2 - u * 4, 0), 1));
         // glint: a hairline on the rim, lit from above and as much from below, hardly at all on
         // the sides (measured on iOS 26: Control Center, tab bars)
         const line = Math.max(0, 1 - Math.max(depth, 0) / GLINT_WIDTH);
@@ -275,31 +328,9 @@
     }
     bendCtx.putImageData(bend, 0, 0);
     glintCtx.putImageData(glint, 0, 0);
-    const result = { bend: bendCanvas.toDataURL(), glint: glintCanvas.toDataURL(), scale: most * 2 * 255 / 254 };
-    maps.set(key, result);
-    return result;
-  }
-
-  // A magnifier, w x h: every pixel looks 1 / zoom of the way out from the middle (a plain ramp).
-  function zoomMap(w, h, zoom) {
-    const key = `zoom${w}x${h}x${zoom}`;
-    if (maps.has(key)) return maps.get(key);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d"), image = ctx.createImageData(w, h), d = image.data;
-    const shrink = 1 - 1 / zoom, most = Math.max(w, h) / 2 * shrink;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        d[i] = 128 - 127 * (x + 0.5 - w / 2) * shrink / most;
-        d[i + 1] = 128 - 127 * (y + 0.5 - h / 2) * shrink / most;
-        d[i + 2] = 128;
-        d[i + 3] = 255;
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-    const result = { map: canvas.toDataURL(), scale: most * 2 * 255 / 254 };
+    veilCtx.putImageData(veil, 0, 0);
+    const result = { bend: bendCanvas.toDataURL(), glint: glintCanvas.toDataURL(), veil: veiled && veilCanvas.toDataURL(),
+      scale: most * 2 * 255 / 254 };
     maps.set(key, result);
     return result;
   }
@@ -318,7 +349,8 @@
     }
     const o = el.classList.contains("lg-lens") ? LENS : el.classList.contains("lg-clear") ? CLEAR : PANEL;
     const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
-    const key = `${w}x${h}x${r}x${o.bezel}x${o.scale}x${o.zoom || 1}`;
+    const flat = Number(el.dataset.flat) || 0;
+    const key = `${w}x${h}x${r}x${o.bezel}x${o.scale}x${flat}`;
     const known = seen.get(el);
     if (known?.key === key) return;
     const id = known?.id || `lg${++count}`;
@@ -330,10 +362,9 @@
     }
     for (const [name, value] of Object.entries({ x: 0, y: 0, width: w, height: h, filterUnits: "userSpaceOnUse",
       primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" })) filter.setAttribute(name, value);
-    // a lens on a small control keeps a flat middle: its rim is at most a quarter of its height
-    const thin = o === LENS ? Math.min(1, h * .25 / o.bezel) : 1;
-    const { bend, glint, scale } = shapeMaps(w, h, r, o.bezel * thin, o.scale * thin);
-    const zoom = o.zoom ? zoomMap(w, h, o.zoom) : null;
+    const sides = o.fit ? Math.min(o.bezel, h * o.fit.sides) : o.bezel;
+    const ends = o.fit ? Math.min(o.bezel, h * o.fit.ends, Math.max(sides, (w - flat) / 2)) : o.bezel;
+    const { bend, glint, veil, scale } = shapeMaps(w, h, r, sides, ends, o.scale / o.bezel, o.rim, !!o.haze);
     const image = (href, result) =>
       `<feImage href="${href}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="${result}"/>`;
     // Red, green and blue bend by slightly different amounts, as light does through a real lens:
@@ -347,16 +378,18 @@
       ${image(bend, "bend")}
       ${image(glint, "glint")}
       <feGaussianBlur in="SourceGraphic" stdDeviation="${o.blur}" result="soft"/>
-      ${zoom ? `${image(zoom.map, "zoom")}
-      <feDisplacementMap in="soft" in2="zoom" scale="${zoom.scale}" xChannelSelector="R" yChannelSelector="G" result="seen"/>`
-    : `<feOffset in="soft" result="seen"/>`}
+      <feOffset in="soft" result="seen"/>
       ${channel("r", scale, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0 ")}
       ${channel("g", scale * (1 - o.dispersion), "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0 ")}
       ${channel("b", scale * (1 - 2 * o.dispersion), "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0 ")}
       <feBlend in="r" in2="g" mode="screen" result="rg"/>
       <feBlend in="rg" in2="b" mode="screen" result="rgb"/>
       <feComponentTransfer in="rgb" result="ranged"><feFuncR ${lin}/><feFuncG ${lin}/><feFuncB ${lin}/></feComponentTransfer>
-      <feColorMatrix in="ranged" type="saturate" values="${o.saturate}" result="glass"/>
+      <feColorMatrix in="ranged" type="saturate" values="${o.saturate}" result="${o.haze ? "bent" : "glass"}"/>
+      ${o.haze ? `${image(veil, "veil")}
+      <feGaussianBlur in="bent" stdDeviation="${o.haze}" result="hazy"/>
+      <feComposite in="hazy" in2="veil" operator="in" result="rimHaze"/>
+      <feComposite in="rimHaze" in2="bent" operator="over" result="glass"/>` : ""}
       <feColorMatrix in="SourceGraphic" type="saturate" values="5" result="vivid"/>
       <feComposite in="vivid" in2="glint" operator="in" result="tinted"/>
       <feComposite in="glint" in2="tinted" operator="arithmetic" k2=".55" k3=".45" result="spec"/>

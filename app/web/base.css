@@ -26,7 +26,11 @@
   --shadow: 0 10px 30px -12px rgba(40, 50, 90, .22);
   --shadow-lift: 0 18px 40px -14px rgba(40, 50, 90, .30);
   --stage-shadow: 0 0 0 1px rgba(255, 255, 255, .8), 0 30px 60px -28px rgba(40, 50, 90, .45);
-  --radius: 22px; --radius-s: 12px;
+  /* corners: three kinds and no others (DESIGN.md). A panel; a box inside a panel (a text area,
+     a list row), concentric with it: the panel's radius less the panel's padding; a control
+     (button, field, chip, segmented control), fully round. A panel with another padding sets
+     --pad and restates --radius-in. The slide and its thumbnails keep their own. */
+  --radius: 26px; --pad: 14px; --radius-in: calc(var(--radius) - var(--pad)); --radius-control: 999px;
 
   /* buttons on the page */
   --btn-border: 1px;
@@ -126,7 +130,7 @@ button, textarea, input { font: inherit; color: inherit; }
    not the drawing rules, so hover, glass panels and dark mode all keep working for it.
    Glass buttons (class "lg") keep their glass when hovered. */
 button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  padding: 6px 13px; border-radius: var(--radius-s); cursor: pointer; letter-spacing: .01em;
+  padding: 6px 13px; border-radius: var(--radius-control); cursor: pointer; letter-spacing: .01em;
   background: var(--btn-bg); border: var(--btn-border) solid var(--btn-line); box-shadow: var(--btn-shadow);
   -webkit-backdrop-filter: var(--btn-blur); backdrop-filter: var(--btn-blur);
   transition: background .2s var(--ease), border-color .2s var(--ease), color .2s, transform .18s var(--spring), box-shadow .25s var(--ease); }
@@ -153,7 +157,7 @@ button.ghost, button.icon { color: var(--muted); --btn-border: 1px;
 button.ghost:hover:not(:disabled), button.icon:hover:not(:disabled) { color: var(--text); }
 button.danger { --btn-hover-bg: var(--red-soft); --btn-hover-line: transparent; --btn-hover-shadow: none; }
 button.ghost.danger:hover:not(:disabled) { color: var(--red); }
-button.icon { width: 30px; height: 30px; padding: 0; border-radius: 8px; }
+button.icon { width: 30px; height: 30px; padding: 0; }
 /* a control that cannot act yet but says why on hover and leads to the fix (not disabled) */
 button.unavailable { color: var(--faint); }
 button.unavailable .svg { opacity: .7; }
@@ -162,42 +166,51 @@ button.attention { color: var(--accent-ink); --btn-bg: var(--accent-soft); --btn
 button.small { font-size: 12.5px; padding: 3px 9px; }
 button.recording { background: var(--red); border-color: transparent; color: #fff; box-shadow: 0 0 0 0 var(--red-soft); animation: recPulse 1.4s ease-out infinite; }
 
-textarea { width: 100%; padding: 10px 12px; border-radius: var(--radius-s); resize: vertical; line-height: 1.6;
+textarea { width: 100%; padding: 10px 12px; border-radius: var(--radius-in); resize: vertical; line-height: 1.6;
   background: var(--field-bg); border: 1px solid transparent; box-shadow: var(--field-shadow);
   transition: border-color .2s, background .2s, box-shadow .25s var(--ease); }
 textarea::placeholder { color: var(--faint); }
 textarea:focus { outline: none; background: var(--field-focus); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 
 
-/* ---- capsule: a group of related controls in the toolbar ---------------------------- */
-/* Its buttons grow when pressed and light up under the pointer (glass.css), like Liquid Glass. */
-.capsule { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; --press-scale: 1.08;
+/* ---- capsule: a group of related controls (toolbar groups, the slide pager) -------------- */
+/* Its buttons grow when pressed and light up under the pointer (glass.css), like Liquid Glass.
+   Concentric: the capsule and the buttons in it are all fully round. */
+.capsule { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius-control); --press-scale: 1.08;
   --ghost-hover-bg: rgba(127, 127, 160, .16); --ghost-hover-line: transparent; --ghost-hover-shadow: none; }
-.capsule > button { border: 0; border-radius: 999px; }
+.capsule > button { border: 0; }
 .capsule > button.icon { width: 32px; height: 32px; }
 
 /* ---- segmented control: one choice of a few ------------------------------------------ */
-/* The chosen segment's light is one drop (.glide, added by glass.js) that glides from segment to
+/* One control wherever one of a few is chosen: a setting (外觀), the composer's two modes
+   ("even"), the settings window's tab bar (pages.css). A variant sets only what differs:
+   --seg-r and --seg-pad its shape, --seg-ink and --on-ink its resting and chosen colours.
+   Concentric: a segment's corner is the control's, less the padding between them.
+   The chosen segment's light is one drop (.glide, added by glass.js) that glides from segment to
    segment with a little overshoot, as Liquid Glass selections do. */
-.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--track); }
-.seg > button { padding: 4px 12px; border: 0; border-radius: 999px; color: var(--muted);
+.seg { --seg-r: var(--radius-control); --seg-pad: 3px; --seg-radius: calc(var(--seg-r) - var(--seg-pad));
+  display: inline-flex; gap: 2px; padding: var(--seg-pad); border-radius: var(--seg-r); }
+.seg:not(.lg) { background: var(--track); }          /* a track of its own, unless it is glass */
+.seg.even { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }      /* equal segments, filling the width */
+.seg > button { padding: 4px 12px; border: 0; border-radius: var(--seg-radius); color: var(--seg-ink, var(--muted));
   --btn-bg: transparent; --btn-hover-bg: transparent; --btn-shadow: none; --btn-blur: none; }
 .seg > button:hover:not(:disabled) { color: var(--text); }
-.seg > button.on { color: var(--text); font-weight: 600; }
-.gliding { position: relative; }
+.seg > button.on { color: var(--on-ink, var(--text)); font-weight: 600; }
+.seg > button:is(.on, .under) .svg { color: var(--on-ink, var(--accent)); }
+.gliding { position: relative; --lens-zoom: 1.15; }      /* how much larger a segment is under the lens (iOS: 1.2 to 1.35) */
 .gliding > :not(.glide) { position: relative; z-index: 1; }
-.glide { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: var(--seg-radius, 999px);
+.glide { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: var(--seg-radius);
   background: var(--seg-on); box-shadow: var(--seg-on-shadow);
   transition: transform .5s cubic-bezier(.3, 1.35, .45, 1), width .5s cubic-bezier(.3, 1.35, .45, 1), opacity .2s,
               scale .3s var(--spring), background .2s, box-shadow .2s; }
 /* held: the selection lifts off as a lens of clear glass and follows the pointer (glass.js); the
-   drop waits unseen under it, and the segment under the lens lights up */
-.gliding.dragging { cursor: grabbing; user-select: none; }
+   drop waits unseen under it, and the segments under the lens look chosen and grow */
+.gliding.dragging { cursor: grabbing; user-select: none; --press-scale: 1; }      /* the lens is the feedback, not the press */
 .gliding.dragging > .glide { visibility: hidden; transition: none; }
-.gliding.dragging > .under { color: var(--accent-ink); }
+.gliding.dragging > .under { color: var(--on-ink, var(--text)); transform: scale(var(--lens-zoom)); }
 
 /* ---- fields ------------------------------------------------------------------------ */
-.field, select { font: inherit; color: inherit; min-width: 0; padding: 7px 11px; border-radius: 10px;
+.field, select { font: inherit; color: inherit; min-width: 0; padding: 7px 13px; border-radius: var(--radius-control);
   background: var(--field-bg); border: 1px solid transparent; box-shadow: var(--field-shadow); }
 .field:focus, select:focus { outline: none; background: var(--field-focus); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 

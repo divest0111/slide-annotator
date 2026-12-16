@@ -348,11 +348,9 @@ async function showSlide(n) {
   if (!response.ok) return;
   slide = await response.json();
   selection = null;
-  showingPrevious = false;
   editingNotes = false;
   $("showPrev").hidden = !slide.hasPrev;
-  $("showPrev").classList.remove("before");
-  $("prevBadge").hidden = true;
+  markVersion(false);
   $("revert").hidden = !server.canRevert;
   $("slideNo").replaceChildren(el("b", "", String(current)), document.createTextNode(` / ${server.count}`));
   setSlideImage(`/img/${current}?v=${server.version}`, direction);
@@ -1248,13 +1246,21 @@ window.addEventListener("pagehide", () => {
 // ---- toolbar and keys ---------------------------------------------------
 $("prevSlide").onclick = () => showSlide(current - 1);
 $("nextSlide").onclick = () => showSlide(current + 1);
-$("showPrev").onclick = () => {
-  showingPrevious = !showingPrevious;
-  $("showPrev").classList.toggle("before", showingPrevious);
-  $("prevBadge").hidden = !showingPrevious;
-  setSlideImage(`/${showingPrevious ? "prev" : "img"}/${current}?v=${server.version}`);
+// 修改前／修改後: which version of the slide is shown
+function markVersion(previous) {
+  showingPrevious = previous;
+  $("showBefore").classList.toggle("on", previous);
+  $("showAfter").classList.toggle("on", !previous);
+  $("prevBadge").hidden = !previous;
+}
+function showVersion(previous) {
+  if (previous === showingPrevious) return;
+  markVersion(previous);
+  setSlideImage(`/${previous ? "prev" : "img"}/${current}?v=${server.version}`);
   drawOverlay();
-};
+}
+$("showBefore").onclick = () => showVersion(true);
+$("showAfter").onclick = () => showVersion(false);
 // A question before something hard to undo: the desktop app asks natively (a verb on the button);
 // in a browser tab, the browser's own box.
 async function ask({ message, detail, ok }) {

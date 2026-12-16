@@ -473,7 +473,7 @@ function renderPanes() {
   const ids = list.map((p) => p.id).join();
   let bar = $("panes").querySelector(".paneBar");
   if (bar?.dataset.ids !== ids) {
-    bar = el("div", { class: "paneBar lg lg-clear", "data-glide": "", "data-ids": ids, role: "tablist" },
+    bar = el("div", { class: "seg paneBar lg lg-clear", "data-ids": ids, role: "tablist" },
       ...list.map((p) => el("button", { "data-pane": p.id, role: "tab",
         onclick: () => { pane = p.id; localStorage.setItem("settingsPane", pane); render(); } },
         svg(p.icon, 20), el("span", {}, p.name), el("span", { class: "dot", "aria-label": "需要處理", hidden: true }))));

@@ -22,18 +22,17 @@ code, pre { font: 12.5px/1.6 ui-monospace, Menlo, monospace; }
 .panes::before { content: ""; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
-/* one glass capsule; concentric: capsule 24, the lit drop and buttons 20 */
-.paneBar { display: inline-flex; gap: 2px; padding: 4px; border-radius: 24px; --seg-radius: 20px; --press-scale: 1.06;
-  --seg-on: var(--tab-on); --seg-on-shadow: var(--tab-on-shadow);        /* a tab bar, not a segmented control */
+/* the segmented control (base.css) as a tab bar on glass: an icon over a label in each segment */
+.seg.paneBar { --seg-pad: 4px; --press-scale: 1.06;
+  --seg-on: var(--tab-on); --seg-on-shadow: var(--tab-on-shadow);        /* a tab bar's chosen item: faint, not solid */
+  --seg-ink: var(--text); --on-ink: var(--accent-ink);
   --lg-dim: var(--bar-dim); }       /* content scrolls under it: clear glass needs a dimming layer (Apple) to keep its labels legible */
-.paneBar > button { flex-direction: column; gap: 2px; min-width: 78px; padding: 6px 12px 5px; border: 0; border-radius: 20px;
-  font-size: 12px; color: var(--text); --btn-bg: transparent; --btn-hover-bg: transparent; --btn-shadow: none; --btn-blur: none; }
-.paneBar > button.on { color: var(--accent-ink); font-weight: 600; }
+.seg.paneBar > button { flex-direction: column; gap: 2px; min-width: 78px; padding: 6px 12px 5px; font-size: 12px; }
 .paneBar > button .dot { position: absolute; top: 5px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--warm);
   box-shadow: 0 0 0 2px var(--bg); }
 
 /* ---- a group of rows, like System Settings: one glass panel, rows split by hairlines ---------- */
-.group { border-radius: 20px; overflow: hidden; }
+.group { border-radius: var(--radius); overflow: hidden; --pad: 16px; --radius-in: calc(var(--radius) - var(--pad)); }
 .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; }
 .row.plain { grid-template-columns: minmax(0, 1fr) auto; }      /* a setting, not a status: no mark */
 .group > * + * { border-top: .5px solid var(--hairline); }
@@ -51,7 +50,7 @@ code, pre { font: 12.5px/1.6 ui-monospace, Menlo, monospace; }
 
 /* choices: one of a few, each with a line of detail */
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-.choice { display: block; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+.choice { display: block; padding: 10px 12px; border-radius: var(--radius-in); cursor: pointer;
   background: var(--inlay-bg); box-shadow: var(--inlay-shadow); transition: background .2s, box-shadow .2s; }
 .choice:hover { background: var(--inlay-hover); }
 .choice.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -68,9 +67,9 @@ code, pre { font: 12.5px/1.6 ui-monospace, Menlo, monospace; }
 .msg.note { color: var(--muted); }
 .group > .msg { padding: 8px 16px 12px; }
 pre.log { margin: 0; padding: 10px 12px; max-height: 190px; overflow: auto; white-space: pre-wrap; word-break: break-word;
-  background: var(--track); border-radius: 12px; user-select: text; }
+  background: var(--track); border-radius: var(--radius-in); user-select: text; }
 .group > pre.log { margin: 8px 16px 12px; }
-img.sample { display: block; width: calc(100% - 32px); max-width: 420px; margin: 4px 16px 14px; border-radius: 10px;
+img.sample { display: block; width: calc(100% - 32px); max-width: 420px; margin: 4px 16px 14px; border-radius: var(--radius-in);
   box-shadow: 0 0 0 .5px var(--hairline), 0 10px 24px -14px rgba(20, 30, 70, .45); }
 .meter { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; width: 120px; }
 .meter i { display: block; height: 100%; background: var(--green); }
@@ -88,8 +87,9 @@ footer { display: flex; align-items: center; gap: 10px; margin-top: 24px; }
 footer .msg { margin-right: auto; }
 
 /* ---- help: the prompt, numbered steps, tabs ------------------------------------------------- */
-.prompt { padding: 16px; border-radius: 20px; display: flex; flex-direction: column; gap: 12px; }
-.prompt pre { margin: 0; padding: 12px 14px; border-radius: 12px; white-space: pre-wrap; word-break: break-all;
+.prompt { --pad: 16px; --radius-in: calc(var(--radius) - var(--pad)); padding: var(--pad); border-radius: var(--radius);
+  display: flex; flex-direction: column; gap: 12px; }
+.prompt pre { margin: 0; padding: 12px 14px; border-radius: var(--radius-in); white-space: pre-wrap; word-break: break-all;
   background: var(--field-bg); box-shadow: var(--field-shadow); user-select: all; }
 ol.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: baseline; }
@@ -125,6 +125,6 @@ details.more pre { margin-top: 6px; }
 .msg.loading { padding: 18px 6px; }
 
 /* the prompt to paste into Claude */
-pre.prompt-text { margin: 0; padding: 12px 14px; border-radius: 12px; white-space: pre-wrap; word-break: break-all;
+pre.prompt-text { margin: 0; padding: 12px 14px; border-radius: var(--radius-in); white-space: pre-wrap; word-break: break-all;
   background: var(--field-bg); box-shadow: var(--field-shadow); user-select: all; }
 .box > .seg { align-self: flex-start; }
