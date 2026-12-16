@@ -54,16 +54,23 @@ class Plugins:
                 self.status["voice"] = "error"
 
     def connect_remote(self):
-        """Wait for the speech server, then for its model. While the server cannot be reached
-        the status is "offline" and the page offers the system's own dictation instead; the
-        microphone button comes back by itself."""
+        """Wait for the speech server. While it cannot be reached the status is "offline" and the
+        page offers the system's own dictation instead; the microphone button comes back by itself.
+        A server that answers at once gets its model loaded: someone is using the app right now.
+        One that only comes back later does not: by then nobody may be here, and the server unloads
+        a model nobody uses to free the GPU. wake() loads it with the next thing the user does."""
         from .remote_voice import Unreachable
+        waited = False
         while True:
             while not self.voice.reachable():
                 self.status["voice"] = "offline"
+                waited = True
                 time.sleep(30)
             try:
                 self.voice.check()
+                if waited:
+                    self.status["voice"] = "ready"
+                    return
                 return self.load_remote_model()
             except Unreachable:
                 continue
