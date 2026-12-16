@@ -469,7 +469,7 @@ function renderPanes() {
                                        : [el("p", { class: "msg note loading" }, "檢查中…")]));
 }
 
-// ---- first run: steps -------------------------------------------------------------------
+// ---- first run: a welcome, then one step at a time ------------------------------------------
 const STEPS = [
   { name: "安裝程式環境", line: "App 自己用的 Python，不影響電腦上其他的。", part: envGroup,
     blocked: () => !envReady() && "請先安裝程式環境。" },
@@ -479,25 +479,39 @@ const STEPS = [
     blocked: () => claude.mode === "auto" && !(state.check?.claude.path && state.check?.claude.loggedIn) &&
                    "自動模式要先登入，或改選「搭配聊天室」。" },
 ];
-const steps = () => STEPS.filter((s) => !s.mac || state.platform === "darwin");
-let step = 0;
+const steps = () => STEPS.filter((s) => !s.mac || isMac());
+let step = -1;        // -1: the welcome, before the first step
+
+// What the app is and what is about to be set up (the steps themselves), with one button to begin.
+function welcome() {
+  return el("section", { class: "hero" },
+    el("span", { class: "app-mark" }, window.Icons.make("slide", 34)),
+    el("h1", {}, `歡迎使用${APP}`),
+    el("p", { class: "muted" }, "在投影片上圈選、給意見，Claude 幫你改。"),
+    group(el("div", { class: "box" }, el("ol", { class: "steps" },
+      ...steps().map((s) => el("li", {}, el("div", {}, s.name, el("small", {}, s.line))))))),
+    button("開始設定", () => { step = 0; render(); }, true));
+}
 
 function renderStep() {
   const list = steps();
   const current = list[step];
   document.title = window.desktop.appTitle;
-  $("welcome").hidden = $("stepsBar").hidden = $("footer").hidden = false;
+  $("welcome").hidden = $("stepsBar").hidden = $("footer").hidden = !current;
+  if (!current) return $("pane").replaceChildren(welcome());
   $("welcomeTitle").textContent = current.name;
   $("welcomeLine").textContent = current.line;
   $("stepsBar").replaceChildren(...list.map((s, i) => el("span", { class: i <= step ? "done" : "" })));
-  $("pane").replaceChildren(current.part());
+  // the check takes a few seconds: until it is back, the step says so
+  $("pane").replaceChildren(state ? current.part() : el("p", { class: "msg note loading" }, "檢查中…"));
   $("back").hidden = step === 0;
   $("next").textContent = step === list.length - 1 ? "開始使用" : "下一步";
-  if (!current.blocked?.()) $("footMsg").textContent = "";     // what held 下一步 back is done
+  if (state && !current.blocked?.()) $("footMsg").textContent = "";     // what held 下一步 back is done
 }
 
 $("back").onclick = () => { step = Math.max(0, step - 1); $("footMsg").textContent = ""; render(); };
 $("next").onclick = async (e) => {
+  if (!state) return;
   const list = steps();
   const blocked = list[step].blocked?.();
   $("footMsg").textContent = blocked || "";
@@ -512,10 +526,6 @@ $("next").onclick = async (e) => {
 
 // ---- page --------------------------------------------------------------------------------
 function render() {
-  if (!state) {
-    if (!WELCOME) renderPanes();
-    return;
-  }
   const y = window.scrollY;
   if (WELCOME) renderStep();
   else renderPanes();

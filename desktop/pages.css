@@ -67,7 +67,13 @@ img.sample { display: block; width: calc(100% - 32px); max-width: 420px; margin:
 .meter { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; width: 120px; }
 .meter i { display: block; height: 100%; background: var(--green); }
 
-/* first run: one step at a time, with 上一步／下一步 */
+/* first run: a welcome (what this is, what gets set up, one button), then one step at a time
+   with 上一步／下一步 */
+.hero { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 5vh; text-align: center; }
+.hero .app-mark { width: 72px; height: 72px; border-radius: 20px; margin-bottom: 10px; }
+.hero h1 { font-size: 28px; }
+.hero .group { align-self: stretch; margin: 20px 0 16px; text-align: left; }
+.hero > button { min-width: 168px; padding-block: 9px; }
 .welcome-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
 .app-mark { width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center; color: #fff;
   background: linear-gradient(145deg, #7b93ff, #3d5afe 55%, #7c4dff);
