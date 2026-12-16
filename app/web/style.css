@@ -4,7 +4,12 @@
 /* ---- toolbar ------------------------------------------------------------------- */
 /* No bar of its own: the title sits on the page and the controls float in capsules grouped by
    what they do. Content scrolling under it blurs and fades (scroll edge effect). */
-header { display: flex; gap: 14px; align-items: center; padding: 10px 16px; position: sticky; top: 0; z-index: 5; }
+/* In a window wide enough for the three columns, the window is the page: nothing scrolls it as a
+   whole. The toolbar keeps its height, <main> has the rest, and what is longer than its place
+   scrolls in that place (slide list, panels, notes). Narrower, the columns stack and the page
+   scrolls as any page does (the two @media blocks at the end). */
+@media (min-width: 981px) { body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; } }
+header { display: flex; flex: none; gap: 14px; align-items: center; padding: 10px 16px; position: sticky; top: 0; z-index: 5; }
 header::before { content: ""; position: absolute; inset: 0 0 -16px 0; z-index: -1; pointer-events: none;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent); }
@@ -40,16 +45,17 @@ header button { white-space: nowrap; }
 .pill.warn i { background: var(--warm); }
 
 /* ---- layout: slides | slide and notes | comments, with draggable dividers ----------- */
-main { display: grid; column-gap: 0; row-gap: 16px; padding: 16px; align-items: start;
+main { flex: 1 1 auto; min-height: 0; display: grid; column-gap: 0; row-gap: 16px; padding: 16px; align-items: start;
   grid-template-columns: var(--thumbs-w, 116px) 14px minmax(0, 1fr) 14px var(--side-w, 330px);
   grid-template-areas: "thumbs r1 slide r2 side" "thumbs r1 notes r2 side";
-  grid-template-rows: auto 1fr; }
+  grid-template-rows: auto minmax(0, 1fr); }
 #slideArea { grid-area: slide; }
 #notesArea { grid-area: notes; }
 /* The column: its panels scroll (.sideScroll), 送出 sits under them (.sendBar), so it never covers
    them. A scrolling box clips whatever draws outside it: the padding gives the panels' shadows room,
-   the negative margin keeps the column where it was. The bottom edge fades instead of cutting. */
-aside { grid-area: side; display: flex; flex-direction: column; position: sticky; top: 68px; max-height: calc(100vh - 76px); }
+   the negative margin keeps the column where it was. The bottom edge fades instead of cutting.
+   It is never taller than <main> (nor is the slide list, #thumbs). */
+aside { grid-area: side; display: flex; flex-direction: column; position: relative; max-height: 100%; }
 .sideScroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px;
   margin: 0 -16px; padding: 0 16px 20px;
   -webkit-mask: linear-gradient(#000 calc(100% - 20px), transparent); mask: linear-gradient(#000 calc(100% - 20px), transparent); }
@@ -88,7 +94,7 @@ body.resizing.y, body.resizing.y * { cursor: row-resize !important; }
 /* Every slot keeps one size and only transform scales, so the list never shifts under the
    pointer. The slide under the pointer is largest (--s, set by app.js); the current one is larger. */
 #thumbs { grid-area: thumbs; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 16px 8px 20px;
-  max-height: calc(100vh - 86px); position: sticky; top: 68px; }
+  max-height: 100%; position: relative; }
 .thumb { display: block; width: 68%; padding: 0; border: 0; border-radius: 7px; flex: none; line-height: 0; overflow: visible;
   --btn-bg: transparent; --btn-hover-bg: transparent; --btn-blur: none; --btn-shadow: var(--thumb-ring);
   transform: scale(var(--s, 1)); transform-origin: center; will-change: transform; z-index: 0;
@@ -114,9 +120,18 @@ body.resizing.y, body.resizing.y * { cursor: row-resize !important; }
 #slideNo { min-width: 72px; text-align: center; font: 13px var(--display); color: var(--faint); }
 #slideNo b { color: var(--text); font-weight: 600; font-size: 14px; }
 .slideTools { margin-left: auto; display: flex; gap: 6px; align-items: center; }
-#stage { position: relative; max-width: var(--slide-w, none); margin-inline: auto; background: #fff; border-radius: 12px; line-height: 0; user-select: none; touch-action: none;
+/* As wide as its column, or as the line under it was dragged (--slide-w), and never so tall that
+   the notes under it leave the window: --slide-around is all that shares the window's height with
+   it (toolbar 60, main's padding 32, the bar above 44, the gap 16, and the least of the notes),
+   --slide-ratio the picture's width over its height (app.js). */
+main { --notes-least: 150px; --slide-around: calc(152px + var(--notes-least)); }
+main:has(#notesText:not([hidden])) { --notes-least: 290px; }      /* typing: room for its eight lines */
+#stage { position: relative; margin-inline: auto;
+  max-width: min(var(--slide-w, 100%), max(240px, calc((100vh - var(--slide-around)) * var(--slide-ratio, 1.7778)))); background: #fff; border-radius: 12px; line-height: 0; user-select: none; touch-action: none;
   box-shadow: var(--stage-shadow); overflow: hidden; }
 #slideImg { width: 100%; transform-origin: center; }
+/* no presentation open yet: no picture, so no white strip with a broken-picture mark in it */
+#stage:has(> #slideImg:not([src])) { visibility: hidden; }
 /* page change: a soft crossfade from the old image (app.js adds it as .ghost) */
 #stage .ghost { position: absolute; inset: 0; width: 100%; pointer-events: none; opacity: 1; transition: opacity .55s ease; }
 #stage .ghost.out { opacity: 0; }
@@ -184,7 +199,9 @@ body.resizing.y, body.resizing.y * { cursor: row-resize !important; }
 .msg:empty { display: none; }
 
 /* 整體方向: pick parts or sections of the deck */
-.scopes { display: flex; flex-direction: column; gap: 8px; max-height: 300px; padding: 2px 4px 4px 2px; }
+/* the list gives way first when the window is short, so the field and the buttons under it stay in
+   view (560px: about what the rest of the column takes) */
+.scopes { display: flex; flex-direction: column; gap: 8px; max-height: clamp(96px, calc(100vh - 560px), 300px); padding: 2px 4px 4px 2px; }
 .scopeGroup { display: flex; flex-direction: column; }        /* a part, and its sections as branches (base.css) */
 .scope { --btn-border: 1px; justify-content: flex-start; gap: 7px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; color: var(--muted); max-width: 100%;
   transition: background .2s, color .2s, border-color .2s, box-shadow .25s; }
@@ -273,7 +290,11 @@ body.resizing.y, body.resizing.y * { cursor: row-resize !important; }
 .compare figcaption { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.4; margin-top: 4px; letter-spacing: .06em; }
 
 /* ---- speaker notes ----------------------------------------------------------------- */
-#notes { white-space: pre-wrap; line-height: 1.9; font-size: 14.5px; position: relative; color: color-mix(in srgb, var(--text) 88%, transparent); user-select: text; }
+/* the panel takes what the slide leaves; longer notes scroll inside it (.scrolls) */
+#notesArea { display: flex; flex-direction: column; max-height: 100%; min-height: 0; }
+#notesArea > .cardHead { flex: none; }
+#notes, #notesText { flex: 0 1 auto; }
+#notes { min-height: 0; white-space: pre-wrap; line-height: 1.9; font-size: 14.5px; position: relative; color: color-mix(in srgb, var(--text) 88%, transparent); user-select: text; }
 #notes .hint { color: var(--faint); }
 /* typed straight in: the same lines as the notes it replaces, as tall as what is in it */
 #notesText { field-sizing: content; min-height: 8lh; resize: none; font-size: 14.5px; line-height: 1.9; }
@@ -334,6 +355,12 @@ body.resizing.y, body.resizing.y * { cursor: row-resize !important; }
   main { column-gap: 14px; grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "thumbs slide" "thumbs side" "thumbs notes"; grid-template-rows: none; }
   .resizer { display: none; }
   aside { position: static; max-height: none; }
+  /* the page scrolls here: the slide list stays in view beside it (93px: toolbar and main's padding),
+     and nothing is held to the window's height */
+  #thumbs { position: sticky; top: 68px; max-height: calc(100vh - 93px); }
+  #stage { max-width: var(--slide-w, none); }
+  #notesArea { max-height: none; }
+  .scopes { max-height: 300px; }
 }
 @media (max-width: 640px) {
   main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "thumbs" "slide" "side" "notes"; padding: 10px; }

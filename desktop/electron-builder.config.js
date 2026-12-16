@@ -15,8 +15,10 @@ module.exports = {
     { from: "stage/bin", to: "bin" },             // and uv
     { from: ".", to: ".", filter: ["lab.json"] },
   ],
-  fileAssociations: [{ ext: "pptx", name: "PowerPoint 簡報", role: "Viewer", rank: "Alternate" }],
   mac: {
+    // Listed under "Open With" for .pptx, never the default (rank). Only here: on Windows the same
+    // setting makes the app the default program for .pptx, so build/installer.nsh lists it instead.
+    fileAssociations: [{ ext: "pptx", name: "PowerPoint 簡報", role: "Viewer", rank: "Alternate" }],
     category: "public.app-category.productivity",
     identity: "-",                // ad-hoc signature until there is a Developer ID
     hardenedRuntime: false,
@@ -27,5 +29,6 @@ module.exports = {
   },
   dmg: { title: `${brand.name} ${brand.english} \${version}` },
   win: { icon: "build/icon.png" },
-  nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, shortcutName: brand.name },
+  nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, shortcutName: brand.name,
+          include: "build/installer.nsh" },     // "Open with" for .pptx
 };

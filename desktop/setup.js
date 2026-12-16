@@ -120,39 +120,45 @@ async function installEnv(target, box) {
 function pptGroup() {
   const ppt = state.check?.powerpoint;
   if (!ppt) return notReady("PowerPoint");
+  const mac = isMac();
   const box = group();
   if (!ppt.installed) {
-    box.append(row("warn", "找不到 Microsoft PowerPoint", "裝到「應用程式」資料夾後重新檢查", button("重新檢查", load)));
+    box.append(row("warn", "找不到 Microsoft PowerPoint", mac ? "裝到「應用程式」資料夾後重新檢查" : "安裝 PowerPoint 後重新檢查",
+                   button("重新檢查", load)));
     return box;
   }
   box.append(row("ok", "Microsoft PowerPoint", `版本 ${ppt.version || "不明"}`));
 
-  if (ppt.appData === false) {
-    box.append(row("warn", "取用其他 App 的資料", `在「檔案與檔案夾」›「${APP}」打開兩個開關，再按「重新檢查」`,
-                   button("打開系統設定", () => window.desktop.setup("privacy", { pane: "FilesAndFolders" })),
-                   button("重新檢查", recheck, true)));
-  } else {
-    box.append(row(ppt.appData ? "ok" : "todo", "取用其他 App 的資料", ppt.appData ? "已允許" : "試轉時會檢查"));
-  }
+  // Only macOS asks before an app may read another app's files, and needs the add-in to render
+  // without a question each time. On Windows there is PowerPoint itself and the test, no more.
+  if (mac) {
+    if (ppt.appData === false) {
+      box.append(row("warn", "取用其他 App 的資料", `在「檔案與檔案夾」›「${APP}」打開兩個開關，再按「重新檢查」`,
+                     button("打開系統設定", () => window.desktop.setup("privacy", { pane: "FilesAndFolders" })),
+                     button("重新檢查", recheck, true)));
+    } else {
+      box.append(row(ppt.appData ? "ok" : "todo", "取用其他 App 的資料", ppt.appData ? "已允許" : "試轉時會檢查"));
+    }
 
-  const [kind, text] = ADDIN[ppt.addin] || ["todo", ppt.addin];
-  const addinButtons = [];
-  if (ppt.addin === "current") {
-    addinButtons.push(button("移除", async (e) => {
-      if (!await window.desktop.confirm({ message: "移除轉圖增益集？", detail: "之後轉圖時會問「啟用巨集」。", ok: "移除" })) return;
-      await act(e.target, "addin-remove");
-      load();
-    }));
-  } else if (["missing", "outdated", "refused"].includes(ppt.addin)) {
-    addinButtons.push(button(ppt.addin === "outdated" ? "更新" : ppt.addin === "refused" ? "再試一次" : "安裝",
-                             async (e) => { await act(e.target, "addin-install"); load(); }));
+    const [kind, text] = ADDIN[ppt.addin] || ["todo", ppt.addin];
+    const addinButtons = [];
+    if (ppt.addin === "current") {
+      addinButtons.push(button("移除", async (e) => {
+        if (!await window.desktop.confirm({ message: "移除轉圖增益集？", detail: "之後轉圖時會問「啟用巨集」。", ok: "移除" })) return;
+        await act(e.target, "addin-remove");
+        load();
+      }));
+    } else if (["missing", "outdated", "refused"].includes(ppt.addin)) {
+      addinButtons.push(button(ppt.addin === "outdated" ? "更新" : ppt.addin === "refused" ? "再試一次" : "安裝",
+                               async (e) => { await act(e.target, "addin-install"); load(); }));
+    }
+    box.append(row(kind, "轉圖增益集", text, ...addinButtons));
   }
-  box.append(row(kind, "轉圖增益集", text, ...addinButtons));
 
   // The result is the row itself: what happened in one line, the fix as a button, details folded.
   const test = el("div");
   const detail = renderResult?.ok ? `成功，${renderResult.seconds} 秒` : renderResult ? renderResult.error || "沒有轉成功"
-                 : "問能不能控制 PowerPoint 時，按「好」";
+                 : mac ? "問能不能控制 PowerPoint 時，按「好」" : "請 PowerPoint 轉一頁範例，確認能用";
   const fix = renderResult && !renderResult.ok && /自動化|權限/.test(detail)
     ? button("打開系統設定", () => window.desktop.setup("privacy", { pane: "Automation" })) : null;
   box.append(row(renderResult?.ok ? "ok" : renderResult ? "warn" : "todo", "試轉一頁", detail, fix,
@@ -240,7 +246,8 @@ function voiceGroup() {
       level = el("span", { class: "meter" }, bar);
     }
     box.append(row(micResult?.ok ? "ok" : micResult ? "warn" : "todo", "麥克風",
-      micResult?.ok ? `收得到聲音（${micResult.device}）` : micResult ? (micResult.error || "沒收到聲音：檢查麥克風權限") : "問能不能用麥克風時，按「好」",
+      micResult?.ok ? `收得到聲音（${micResult.device}）` : micResult ? (micResult.error || "沒收到聲音：檢查麥克風權限")
+        : isMac() ? "問能不能用麥克風時，按「好」" : "試錄一段，確認收得到聲音",
       level, micResult && !micResult.ok ? button("打開系統設定", () => window.desktop.setup("privacy", { pane: "Microphone" })) : null,
       button("試錄 3 秒", async (e) => { micResult = await act(e.target, "mic-test"); render(); })));
   }
@@ -432,7 +439,7 @@ async function refreshConnect() {
 const PANES = [
   { id: "general", name: "一般", icon: "gear", parts: () => [["", appearanceGroup], ["程式環境", envGroup], ["舊版本與公版", versionsGroup]],
     attention: () => !envReady() },
-  { id: "powerpoint", name: "PowerPoint", icon: "slide", mac: true, parts: () => [["", pptGroup]],
+  { id: "powerpoint", name: "PowerPoint", icon: "slide", parts: () => [["", pptGroup]],
     attention: () => { const p = state.check?.powerpoint; return Boolean(p && (!p.installed || p.appData === false)); } },
   { id: "voice", name: "語音", icon: "mic", parts: () => [["", voiceGroup]], attention: () => false },
   { id: "claude", name: "Claude", icon: "sparkle",

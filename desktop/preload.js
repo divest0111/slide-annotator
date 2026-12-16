@@ -26,6 +26,8 @@ window.addEventListener("DOMContentLoaded", () => {
   const display = ipcRenderer.sendSync("display-settings");
   document.documentElement.classList.toggle("reduce-transparency", display.reduceTransparency);
   document.documentElement.classList.toggle("increase-contrast", display.increaseContrast);
+  // Windows shows its scrollbars all the time: base.css keeps them out of sight there (html.win).
+  document.documentElement.classList.toggle("win", process.platform === "win32");
 });
 
 // Dropping a .pptx anywhere on the window opens it.

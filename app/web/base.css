@@ -122,6 +122,14 @@ body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-i
 main { position: relative; z-index: 1; }
 ::selection { background: var(--accent-glow); }
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+/* Windows keeps every scrollbar in view; macOS shows one only while it scrolls. So on Windows
+   (html.win, set by the desktop app) a scrollbar stays out of sight until the pointer is over
+   what it scrolls, then fades in, and the window's own is not drawn. :where keeps these rules as
+   weak as the one above: no control loses a transition of its own to them. */
+@property --scrollbar { syntax: "<color>"; inherits: false; initial-value: transparent; }
+:where(html.win) { scrollbar-width: none; }
+:where(html.win) * { scrollbar-color: var(--scrollbar) transparent; transition: --scrollbar .4s; }
+:where(html.win) *:hover { --scrollbar: var(--line-strong); }
 
 /* ---- controls ------------------------------------------------------------------ */
 .svg { display: inline-flex; flex: none; line-height: 0; }

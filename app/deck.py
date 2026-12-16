@@ -216,7 +216,10 @@ class RenderError(RuntimeError):
 
 
 def render_windows(snapshot, out_dir, slides):
-    command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+    # PowerPoint does not make the folder it exports into: without it the export fails behind an
+    # error box that waits for a click, on a PowerPoint nobody can see.
+    out_dir.mkdir(parents=True, exist_ok=True)
+    command =["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
                "-File", str(RENDER_SCRIPT), "-Deck", str(snapshot), "-OutDir", str(out_dir)]
     if slides:
         command += ["-Slides", ",".join(str(n) for n in sorted(slides))]

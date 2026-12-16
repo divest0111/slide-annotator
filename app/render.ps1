@@ -7,6 +7,8 @@ param(
     [int]$Width = 1600
 )
 $ErrorActionPreference = 'Stop'
+# Errors are read by the caller as UTF-8 (PowerPoint's messages are in the system's language).
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 function Get-ParagraphBoxes($textRange) {
     $list = @()
@@ -57,7 +59,8 @@ function Add-ShapeInfo($shape, $out) {
         })
 }
 
-$app = New-Object -ComObject PowerPoint.Application
+try { $app = New-Object -ComObject PowerPoint.Application }
+catch { throw "Microsoft PowerPoint was not found on this computer. ($($_.Exception.Message))" }
 $openBefore = $app.Presentations.Count
 $pres = $app.Presentations.Open($Deck, -1, 0, 0)   # read-only, no window
 try {

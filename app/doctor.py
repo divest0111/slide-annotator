@@ -34,6 +34,8 @@ POWERPOINT = Path("/Applications/Microsoft PowerPoint.app")
 # shell's PATH, so these are tried too.
 CLAUDE_PLACES = [Path.home() / ".local" / "bin" / "claude", Path.home() / ".claude" / "local" / "claude",
                  Path("/opt/homebrew/bin/claude"), Path("/usr/local/bin/claude")]
+if sys.platform == "win32":     # its Windows installer does not put this folder on PATH
+    CLAUDE_PLACES = [Path.home() / ".local" / "bin" / "claude.exe"]
 
 
 def result(data):
@@ -54,9 +56,45 @@ def machine():
             "recommend": voice, "recommendPunctuation": punct}
 
 
+def file_version(path):
+    """The version written in a Windows program file ("16.0.17328.20162"), or None."""
+    import ctypes
+    from ctypes import wintypes
+    api = ctypes.WinDLL("version")
+    size = api.GetFileVersionInfoSizeW(path, None)
+    data = ctypes.create_string_buffer(size or 1)
+    block, length = ctypes.c_void_p(), wintypes.UINT()
+    if not (size and api.GetFileVersionInfoW(path, 0, size, data)
+            and api.VerQueryValueW(data, "\\", ctypes.byref(block), ctypes.byref(length)) and length.value >= 16):
+        return None
+    # VS_FIXEDFILEINFO: signature, structure version, then the file version in two halves
+    high, low = ctypes.cast(block, ctypes.POINTER(wintypes.DWORD * 4)).contents[2:4]
+    return f"{high >> 16}.{high & 0xFFFF}.{low >> 16}.{low & 0xFFFF}"
+
+
+def powerpoint_windows():
+    """Windows asks no permission to use PowerPoint: only whether it is there, and its version.
+    "There" is what render.ps1 needs: the name it starts PowerPoint by is registered."""
+    import winreg
+    try:
+        winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"PowerPoint.Application\CLSID").Close()
+    except OSError:
+        return {"installed": False}
+    info = {"installed": True, "version": None, "addin": None, "appData": None}
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\powerpnt.exe") as key:
+            info["version"] = file_version(winreg.QueryValueEx(key, "")[0])
+    except OSError:
+        pass
+    return info
+
+
 def powerpoint():
+    if sys.platform == "win32":
+        return powerpoint_windows()
     if not MAC:
-        return {"installed": None}          # render.ps1 reports a missing PowerPoint itself
+        return {"installed": None}
     if not POWERPOINT.exists():
         return {"installed": False}
     info = {"installed": True, "version": None, "addin": None, "appData": None}
@@ -228,6 +266,10 @@ def mic_test(seconds=3):
         return result({"ok": False, "error": "還沒裝錄音用的套件：先在上面選好語音並按「套用」。"})
     import numpy as np
     import sounddevice as sd
+    try:        # a desktop PC often has none: say so, not "Error querying device -1"
+        sd.query_devices(kind="input")
+    except (sd.PortAudioError, ValueError):
+        return result({"ok": False, "error": "找不到麥克風：接上麥克風（或有麥克風的耳機）後再試一次。"})
     try:
         progress(f"錄音 {seconds} 秒，請說幾個字…")
         audio = sd.rec(int(seconds * 16000), samplerate=16000, channels=1, dtype="int16")
@@ -270,6 +312,34 @@ def addin(action):
 
 
 
+def alive(pid):
+    """Whether a process with this id is running."""
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return False
+        return True
+    # Windows has no signal 0: os.kill(pid, 0) there sends Ctrl-C to a console group, and fails
+    # for a process of another console. Ask for the process itself instead.
+    import ctypes
+    from ctypes import wintypes
+    QUERY_LIMITED, STILL_ACTIVE = 0x1000, 259
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel.OpenProcess(QUERY_LIMITED, False, pid)
+    if not handle:
+        return False
+    try:
+        code = wintypes.DWORD()
+        return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == STILL_ACTIVE
+    finally:
+        kernel.CloseHandle(handle)
+
+
 def server():
     """Is the annotator open, which deck, is a Claude waiting? Nothing secret from config.json.
     The open app leaves a marker with its program's process (app.bridge)."""
@@ -277,8 +347,10 @@ def server():
     from .deck import active_deck
     from .wait import HEARTBEAT
     try:
-        os.kill(json.loads(RUNNING.read_text(encoding="utf-8"))["pid"], 0)     # still running?
-    except (OSError, ValueError, KeyError):
+        running = alive(int(json.loads(RUNNING.read_text(encoding="utf-8"))["pid"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        running = False
+    if not running:
         return print(json.dumps({"running": False}, ensure_ascii=False))
     deck = active_deck()
     try:

@@ -1,8 +1,17 @@
 """Speech to text with a local Whisper-family model (Breeze ASR 25 by default)."""
 import io
+import os
+import sys
 import wave
 
 import numpy as np
+
+if sys.platform == "win32":
+    # PyTorch needs a newer Visual C++ runtime than many PCs have (without it: "Error loading
+    # shm.dll or one of its dependencies"). requirements/voice.txt installs one into this Python
+    # (the msvc-runtime package); Windows looks there only when told to.
+    _runtime = os.add_dll_directory(sys.prefix)
+
 import torch
 from transformers import WhisperForConditionalGeneration, WhisperProcessor
 

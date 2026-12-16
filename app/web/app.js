@@ -59,6 +59,14 @@ document.getElementById("settings").onclick = () => window.desktop.openSettings(
   const side = () => box(document.querySelector("aside")).width;
   const stage = () => box(document.getElementById("stage"));
   const room = () => box(main).width - 32 - 28 - 380;      // padding + handles + the smallest slide
+  // the slide as wide as it gets here with nothing dragged: its column, or what the window's height allows
+  const widest = () => {
+    const dragged = main.style.getPropertyValue("--slide-w");
+    main.style.removeProperty("--slide-w");
+    const width = stage().width;
+    if (dragged) main.style.setProperty("--slide-w", dragged);
+    return width;
+  };
   // key: its name in localStorage.layout. size: what it is now. gain: how far it grows for each
   // pixel the pointer moves right (x) or down (y). range: the smallest and the largest it may be.
   // fills: at its largest the length is dropped again, so it follows the window.
@@ -71,7 +79,7 @@ document.getElementById("settings").onclick = () => window.desktop.openSettings(
     // width follows its height.
     resizeNotes: { key: "slide", name: "--slide-w", axis: "y", size: () => stage().width,
                    gain: () => stage().width / stage().height, fills: true,
-                   range: () => [240, box(document.getElementById("slideArea")).width] },
+                   range: () => [240, widest()] },
   };
   const remember = (key, px) => {
     const layout = JSON.parse(localStorage.getItem("layout") || "{}");
@@ -398,6 +406,8 @@ function setSlideImage(src) {
     img.after(ghost);
   }
   img.onload = () => {
+    // the picture's shape, for style.css to keep the slide no taller than the window allows
+    $("stage").style.setProperty("--slide-ratio", (img.naturalWidth / img.naturalHeight).toFixed(4));
     if (!ghost) return;
     requestAnimationFrame(() => ghost.classList.add("out"));
     ghost.addEventListener("transitionend", () => ghost.remove(), { once: true });

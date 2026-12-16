@@ -123,6 +123,14 @@ function lab() {
 let shellPath = null;
 function loginPath() {
   if (shellPath) return shellPath;
+  if (WIN) {
+    // Windows gives every app the user's PATH already. Claude Code's installer puts claude.exe
+    // in ~/.local/bin and leaves adding that folder to PATH to the user, so it is added here.
+    const dirs = (process.env.PATH || "").split(path.delimiter).filter(Boolean);
+    const local = path.join(os.homedir(), ".local", "bin");
+    if (!dirs.some((dir) => dir.toLowerCase() === local.toLowerCase())) dirs.push(local);
+    return (shellPath = dirs.join(path.delimiter));
+  }
   if (!MAC) return (shellPath = process.env.PATH || "");
   let found = "";
   try {
@@ -448,6 +456,17 @@ function openDeck(file) {
   win.webContents.executeJavaScript(`openDeckPath(${JSON.stringify(file)})`).catch(console.error);
 }
 
+// Windows hands a file opened with the app (Open with, a .pptx dropped on its icon) to the
+// program as an argument; macOS sends open-file instead. Returns that file's path, or null.
+function deckArgument(argv, folder) {
+  for (const arg of argv.slice(1)) {
+    if (!/\.pptx$/i.test(arg)) continue;
+    const file = path.resolve(folder || process.cwd(), arg);
+    if (fs.existsSync(file)) return file;
+  }
+  return null;
+}
+
 async function chooseDeck() {
   const { filePaths } = await dialog.showOpenDialog(win, {
     title: "開啟簡報", properties: ["openFile"],
@@ -570,9 +589,11 @@ function applyVoice({ voice, url, model, key, punctuation }) {
 function claudeLogin(exe) {
   if (login) return Promise.resolve({ ok: false, error: "登入已經在進行中。" });
   return new Promise((resolve) => {
-    login = spawn(exe, ["auth", "login"], {
+    // A claude installed with npm is claude.cmd on Windows, which only a shell can start.
+    const viaShell = WIN && /\.(cmd|bat)$/i.test(exe);
+    login = spawn(viaShell ? `"${exe}"` : exe, ["auth", "login"], {
       cwd: home, env: childEnv({ BROWSER: path.join(home, "app", WIN ? "open_private.cmd" : "open_private.sh") }),
-      stdio: ["pipe", "pipe", "pipe"] });
+      stdio: ["pipe", "pipe", "pipe"], shell: viaShell, windowsHide: true });
     for (const stream of [login.stdout, login.stderr]) {
       stream.setEncoding("utf8").on("data", (text) => {
         for (const line of text.split(/\r?\n|\r/)) if (line.trim()) send("setup-log", line);
@@ -629,13 +650,18 @@ const SETUP = {
     return { ok: Boolean(login) };
   },
   "claude-cancel": () => {
-    login?.kill();
+    // Windows: claude.cmd runs under a shell, and ending the shell alone leaves the sign-in
+    // itself (claude.exe) waiting in the background. taskkill ends the two together.
+    if (login && WIN) spawn("taskkill", ["/pid", String(login.pid), "/T", "/F"], { windowsHide: true });
+    else login?.kill();
     return { ok: true };
   },
   privacy: ({ pane }) => {
     if (MAC && PRIVACY_PANES.includes(pane)) {
       shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${pane}`);
     }
+    // Windows has one such switch that matters here: whether desktop apps may use the microphone
+    if (WIN && pane === "Microphone") shell.openExternal("ms-settings:privacy-microphone");
     return { ok: true };
   },
   link: ({ url }) => {
@@ -774,7 +800,8 @@ function buildMenu() {
       { label: "開啟簡報…", accelerator: "CmdOrCtrl+O", click: chooseDeck },
       { label: "最近開啟", role: "recentDocuments", submenu: [{ label: "清除選單", role: "clearRecentDocuments" }] },
       { type: "separator" },
-      { label: "在 Finder 顯示程式資料夾", click: () => home && shell.openPath(home) },
+      // the file manager goes by its own name on each system (as in the settings' Claude pane)
+      { label: MAC ? "在 Finder 顯示程式資料夾" : "在檔案總管顯示程式資料夾", click: () => home && shell.openPath(home) },
       { type: "separator" },
       ...(MAC ? [{ label: "關閉視窗", role: "close" }] : [settingsItem, { type: "separator" }, { label: "結束", role: "quit" }])] },
     { label: "編輯", submenu: [
@@ -816,10 +843,12 @@ const fromPage = (event, page) => {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (event, argv, folder) => {
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.focus();
+    const deck = WIN && deckArgument(argv, folder);     // a .pptx opened with the app while it runs
+    if (deck) openDeck(deck);
   });
   // A .pptx dropped on the Dock icon, or opened with this app from Finder.
   app.on("open-file", (event, file) => {
@@ -880,6 +909,8 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(buildMenu());
     serveScheme();
     createWindow();
+    const deck = WIN && deckArgument(process.argv);     // the app was started by opening a .pptx
+    if (deck) openDeck(deck);
     start();
   });
 }

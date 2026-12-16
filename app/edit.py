@@ -416,9 +416,16 @@ LOCKED = "存檔失敗：請先在 PowerPoint 關閉 {name}，再重試。"
 
 def open_in_powerpoint(path):
     """PowerPoint for Mac does not lock the files it has open: saving would succeed, and
-    PowerPoint would later save its own copy over the edit. Windows reports PermissionError."""
+    PowerPoint would later save its own copy over the edit. PowerPoint for Windows locks them:
+    the file then cannot be opened for writing."""
     if sys.platform != "darwin":
-        return False
+        try:
+            with open(path, "r+b"):
+                return False
+        except PermissionError:
+            return True
+        except OSError:
+            return False
     from .mac import powerpoint
     try:
         return powerpoint.is_open(path)

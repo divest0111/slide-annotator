@@ -139,8 +139,10 @@ def pick_file():
         # Cancelling makes osascript fail (error -128) with nothing on stdout.
         proc = subprocess.run(["osascript", "-e", PICK_MAC], capture_output=True, timeout=600)
     else:
+        # The title is passed in: the script itself has to stay ASCII (see pick.ps1).
         proc = subprocess.run(["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass",
-                               "-File", str(PICK_SCRIPT)], capture_output=True, timeout=600)
+                               "-File", str(PICK_SCRIPT), "-Title", "選擇要精修的簡報（.pptx）"],
+                              capture_output=True, timeout=600)
     return proc.stdout.decode("utf-8", errors="replace").strip()
 
 

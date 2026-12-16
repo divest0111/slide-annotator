@@ -96,6 +96,15 @@ def ensure_login(exe):
     return logged_in(exe)
 
 
+def rule_path(folder):
+    """A folder the way a permission rule names an absolute path: "//" and the path from the root.
+    Claude Code matches Windows paths in POSIX form, C:\\Users\\me as /c/Users/me."""
+    posix = folder.as_posix()
+    if WINDOWS and posix[1:2] == ":":
+        posix = "/" + posix[0].lower() + posix[2:]
+    return "/" + posix
+
+
 def run_claude(exe, report, model, budget, deck=None):
     allowed = list(ALLOWED_TOOLS)
     extra = []
@@ -103,7 +112,7 @@ def run_claude(exe, report, model, budget, deck=None):
         # The presentation's project folder: its paper and notes can be read, and only this
         # presentation's own records written ("//" = an absolute path in a permission rule).
         extra = ["--add-dir", str(deck.working.parent)]
-        allowed.append(f"Edit(/{deck.notes_dir.as_posix()}/**)")
+        allowed.append(f"Edit({rule_path(deck.notes_dir)}/**)")
     command = [exe, "-p", "--permission-mode", "dontAsk", "--max-budget-usd", str(budget), *extra,
                "--tools", *TOOLS, "--allowedTools", *allowed]
     if model:
