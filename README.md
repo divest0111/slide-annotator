@@ -28,15 +28,17 @@ Python 不用自己裝：App 第一次打開時會裝一份自己用的。
    Windows 是 `SlidePolish-<版本>-win-x64.exe`。
 2. **Mac 第一次打開會被擋下**（App 還沒有 Apple 的開發者簽章）：出現「無法確認開發者」就按「完成」，
    到「系統設定 › 隱私權與安全性」往下找到「簡報精修台」，按「強制打開」。之後就不會再問。
-3. 第一次打開會一步一步帶你設定：
+3. 第一次打開會先看到歡迎頁，按「開始設定」後一步一步帶你設定：
    - **程式環境**：按「安裝」。App 會下載一份自己的 Python 3.12 和套件（約 110 MB，一兩分鐘），
      放在 `~/Library/Application Support/slide-annotator`（Windows：`%APPDATA%\slide-annotator`），不影響電腦上其他的 Python。
    - **允許使用 PowerPoint**：按「試轉一頁」，macOS 問能不能控制 Microsoft PowerPoint 時按「好」。
      如果顯示「取用其他 App 的資料」被擋，按「打開系統設定」，在「檔案與檔案夾 › 簡報精修台」
-     **打開底下兩個開關**（「Microsoft PowerPoint」和「由 Microsoft 錯誤報告及其附屬 App 共享的資料」），再按「重開 App」。
+     **打開底下兩個開關**（「Microsoft PowerPoint」和「由 Microsoft 錯誤報告及其附屬 App 共享的資料」），再回來按「重新檢查」。
    - **語音輸入**（選填）：共用語音伺服器的網址已經填好，**金鑰向實驗室拿**，填好按「測試連線」再按「套用」。
    - **連接 Claude**：選「搭配聊天室」或「自動模式」。
 4. 之後隨時按右上角的 ⚙（或 ⌘,）改設定；按右上角的 ? 看怎麼連接 Claude。
+5. **Mac 更新到新版後**，App 會自己打開設定的 PowerPoint 頁：照上面再打開一次那兩個開關，按「重新檢查」。
+   （macOS 把每一版當成新的 App，舊版允許過的不算數；App 會先把舊記錄清掉，開關才開得住。）
 
 ## 連接 Claude
 
