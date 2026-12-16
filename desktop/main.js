@@ -351,8 +351,9 @@ async function start() {
       message: `找不到程式資料夾（裡面有 app 資料夾的 slide-annotator）。`,
       actions: [["chooseHome", "選擇資料夾…"], ["retry", "重試"]] });
   }
+  const resigned = signatureChanged();
+  if (resigned) forgetPermissions();
   if (!installed() || !settings().setupDone) return showSetup();
-  const updated = programUpdated;
   if (programUpdated) {
     showStatus({ title: `正在更新${APP}…`, busy: true });
     const result = await installPackages();
@@ -376,34 +377,48 @@ async function start() {
                         actions: [["retry", "重試"], ["setup", "打開設定"], ["quit", "結束"]] });
   }
   win.loadURL(`${PAGE}/`);
-  if (updated && MAC) checkPermissions();
+  if (resigned) checkPermissions();
 }
 
-// macOS ties what it allowed this app to the exact build (the signature is ad hoc). After an
-// update the switches in System Settings belong to the old build: they turn themselves off as
-// soon as the new one uses them, however often they are turned on. Forgetting what macOS
-// recorded for this app makes it ask afresh, for this build.
-function forgetPermissions() {
-  if (!MAC || !app.isPackaged) return;
+// macOS records what it allowed this app against the app's signature. An ad hoc signature is the
+// fingerprint of one build, so after an update the switches in System Settings still carry the
+// old build's: macOS refuses the new one and turns them off again, however often they are
+// turned on. So when the signature is not the one the app last ran with, macOS is made to
+// forget what it recorded, and the switches it lists from then on are this build's.
+// A signature that is the same for every build (a real certificate) never gets here.
+const BUNDLE = path.join(process.resourcesPath || "", "..", "..");      // the .app, when packaged
+
+function signatureChanged() {
+  if (!MAC || !app.isPackaged) return false;
+  let now;
   try {
-    const id = execFileSync("/usr/bin/defaults", ["read", path.join(process.resourcesPath, "..", "Info.plist"),
-                                                  "CFBundleIdentifier"], { encoding: "utf8" }).trim();
+    now = execFileSync("/usr/bin/codesign", ["-d", "-r-", BUNDLE], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return false;
+  }
+  const { signature, setupDone } = settings();
+  if (now === signature) return false;
+  saveSettings({ signature: now });
+  // The first start on this Mac has nothing to forget. An app that was set up before the
+  // signature was kept here has.
+  return signature !== undefined || Boolean(setupDone);
+}
+
+function forgetPermissions() {
+  try {
+    const id = execFileSync("/usr/bin/defaults", ["read", path.join(BUNDLE, "Contents", "Info.plist"), "CFBundleIdentifier"],
+                            { encoding: "utf8" }).trim();
     execFileSync("/usr/bin/tccutil", ["reset", "All", id]);
   } catch (error) {
     console.error(error.message);
   }
 }
 
-// After an update: is this app still let into PowerPoint's folder? Refused means the switches
-// are the old build's, so macOS is made to forget them, once, and the app looks again. Still
-// refused: the settings say what to do (PowerPoint pane), rather than the next render failing.
+// After that: looking into PowerPoint's folder makes macOS list this build's switches (it does
+// not ask for these). Refused, as it will be: the settings say what to do (PowerPoint pane),
+// rather than the next render failing.
 async function checkPermissions() {
-  let ppt = await doctor("powerpoint");
-  if (ppt.appData === false) {
-    forgetPermissions();
-    ppt = await doctor("powerpoint");
-  }
-  if (ppt.appData === false) showSetup("powerpoint");
+  if ((await doctor("powerpoint")).appData === false) showSetup("powerpoint");
 }
 
 const ACTIONS = {
