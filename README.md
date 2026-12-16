@@ -148,8 +148,10 @@ npm --prefix desktop start         # 開發：直接跑這個資料夾的程式�
 npm --prefix desktop run dist:mac  # 打包成 desktop/dist/SlidePolish-<版本>-mac-arm64.dmg（Windows：dist:win）
 ```
 
+- **改介面或程式之前，先讀 [desktop/DESIGN.md](desktop/DESIGN.md)（設計規範）**：圓角、顏色、公版元件、動態、文字，以及寫程式的「要／不要」。
+  每個元件長什麼樣、怎麼建立，看 `desktop/kit.html`。用 AI 幫忙改的話，也請它先讀這份。
 - 開發時用 `npm start`，不要每改一次就打包：打包版每次的簽名都不同，macOS 會把它當成新的 App，權限要重新允許。
-- App 只有一條路到程式：Electron 把畫面的請求經過管線交給 `app.bridge`，不開任何連接埠。結構見 [desktop/DESIGN.md](desktop/DESIGN.md)。
+- App 只有一條路到程式：Electron 把畫面的請求經過管線交給 `app.bridge`，不開任何連接埠。
 - 打包前 `desktop/scripts/stage.mjs` 會把 `app/`、`requirements/`、`CLAUDE.md` 等程式檔和 [uv](https://docs.astral.sh/uv/)
   放進 App。App 第一次啟動時把程式複製到使用者的資料夾，之後每次出新版就覆蓋 `app/` 和 `requirements/`，
   使用者的 `.venv`、`config.json`、`workspace/`、`profile/` 不動。
@@ -159,12 +161,14 @@ npm --prefix desktop run dist:mac  # 打包成 desktop/dist/SlidePolish-<版本>
 ### 專案結構
 
 ```
-desktop/             桌面 App（Electron）：main.js 啟動程式並轉送畫面的請求、setup.html 設定、DESIGN.md 介面規則
+desktop/             桌面 App（Electron）：main.js 啟動程式並轉送畫面的請求、setup.html 設定、
+                     DESIGN.md 設計規範、kit.html 元件總覽
 CLAUDE.md            給 Claude 看的操作流程
 app/
   api.py             畫面能做的每件事（讀狀態、送出、修改、退回、改名…）
   bridge.py          App 和程式之間的管線
-  web/               畫面（base.css 共用樣式、glass.css/js 玻璃效果、icons.js 圖示、style.css 和 app.js 主畫面）
+  web/               畫面（base.css 共用樣式、glass.css/js 玻璃效果、kit.js 公版元件、icons.js 圖示、
+                     style.css 和 app.js 主畫面）
   render.ps1         用 PowerPoint 轉圖並抓每段文字的位置（Windows）
   mac/               macOS 版的轉圖：powerpoint.py 控制隱藏的 PowerPoint，SlideAnnotator.bas 是巨集
   edit.py            修改 pptx、舊版本
