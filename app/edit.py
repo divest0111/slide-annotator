@@ -236,23 +236,56 @@ OPS = {
 }
 
 
-def snapshot(deck, slides):
+NOTES_OPS = {"replace_notes", "set_notes"}     # these leave the slide's picture as it is
+USER, CLAUDE = "user", "claude"
+
+
+def continues(state, slides, by):
+    """Whether a change belongs to the round under way, and so to the version kept for it.
+    Claude's round is everything it changes for one 送出, however many times it saves. The user's
+    is one sitting at one slide: their notes are saved again and again while they type."""
+    round_ = state.get("round")
+    return bool(round_ and state["history"] and state["history"][-1]["file"] == round_["file"]
+                and round_.get("by", CLAUDE) == by
+                and (by == CLAUDE or round_["slides"] == sorted(slides)))
+
+
+def settle(deck):
+    """Write down the user's sitting that is still under way, as the one change it is, and end it.
+    Called before anything else changes the file or reads the records."""
+    state = deck.state
+    round_ = state.get("round")
+    if not round_ or round_.get("by") != USER:
+        return
+    state["round"] = None
+    deck.save_state(state)
+    before = deck.history_dir / round_["file"]
+    if not before.exists() or not deck.last_seen.exists():
+        return
+    changes = profile.change_list(before, deck.last_seen, round_["slides"])
+    if changes:
+        deck.remember({"by": USER, "reply": "", "changes": changes})
+        profile.record_changes(deck, before, round_["slides"], "你直接修改", counts=True, changes=changes)
+
+
+def snapshot(deck, slides, by=CLAUDE, pictures=None):
     """Keep the file as it was before a change, so the change can be undone.
-    One version per round: a round is everything Claude changes for one 送出, however many times it
-    saves. The first save of a round keeps the file; later saves in the same round only add their
-    slides to it, so 退回上一版 undoes the whole round and ten small fixes are not ten versions.
+    One version per round (see continues): the first save of a round keeps the file; later saves in
+    the same round only add their slides to it, so 退回上一版 undoes the whole round and ten small
+    fixes are not ten versions. `pictures`: the slides that will look different (default: all).
     Returns True when it kept a new version (so a failed change can take it back again)."""
     state = deck.state
-    rounding = state.get("round")
-    if rounding and state["history"] and state["history"][-1]["file"] == rounding["file"]:
+    if continues(state, slides, by):
         entry = state["history"][-1]
         entry["slides"] = sorted(set(entry["slides"]) | set(slides))
         deck.save_state(state)
         return False
+    settle(deck)
+    state = deck.state
     name = f"{deck.name}_{time.strftime('%Y%m%d-%H%M')}_v{state['version']:04d}.pptx"
     deck.history_dir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(deck.working, deck.history_dir / name)
-    for n in slides:
+    for n in slides if pictures is None else pictures:
         if deck.image(n).exists():
             shutil.copyfile(deck.image(n), deck.image(n, previous=True))
     state["history"].append({"file": name, "slides": sorted(slides), "time": time.time()})
@@ -322,44 +355,40 @@ def drop_snapshot(deck):
     deck.save_state(state)
 
 
-def finish(deck, slides, reply, by_user=False):
+def finish(deck, slides, reply):
     """Render the changed slides of the working file, then record the change (app.apply --refresh)."""
     deck.render(slides)
-    record(deck, slides, reply, by_user)
+    record(deck, slides, reply)
 
 
-def record(deck, slides, reply, by_user=False):
+def record(deck, slides, reply, by=CLAUDE):
     """After the working file changed and was rendered: new version, what changed, the log."""
     state = deck.state
     state["version"] += 1
     state["changed"] = sorted(slides)
     state["reply"] = reply
+    state["changes"] = []
     if state["history"]:
-        state["history"][-1]["reply"] = reply
-    if state["history"]:
-        before = deck.history_dir / state["history"][-1]["file"]
-        changes = profile.change_list(before, deck.working, slides)
-        # Shown in the annotator: everything Claude changed in this round, against the
-        # file as it was when the round began (Claude may save several times per round).
-        if by_user:
-            state["changes"], state["round"] = [], None
-        else:
-            round_ = state.get("round") or {"file": state["history"][-1]["file"], "slides": []}
-            round_["slides"] = sorted(set(round_["slides"]) | set(slides))
-            state["round"] = round_
-            # everything this round changed, on every slide it touched (one version per round)
-            state["changes"] = (changes if round_["slides"] == sorted(slides) else
-                                profile.change_list(deck.history_dir / round_["file"], deck.working, round_["slides"]))
+        entry = state["history"][-1]
+        entry["reply"] = reply
+        round_ = state.get("round")
+        if not (round_ and round_["file"] == entry["file"] and round_.get("by", CLAUDE) == by):
+            round_ = {"file": entry["file"], "slides": [], "by": by}
+        before = deck.history_dir / round_["file"]
+        earlier = round_["slides"]
+        round_["slides"] = sorted(set(earlier) | set(slides))
+        state["round"] = round_
+    if by == USER or not state["history"]:      # the user's sitting is written down when it ends (settle)
         deck.save_state(state)
-        deck.remember({"by": "user" if by_user else "claude", "reply": reply, "changes": changes})
-        profile.record_changes(deck, before, slides,
-                               "你直接修改" if by_user else "Claude 修改",
-                               "" if by_user else reply, counts=by_user, changes=changes)
-    else:
-        state["changes"] = []
-        deck.save_state(state)
-    if by_user:
         return
+    changes = profile.change_list(before, deck.working, slides)
+    # Shown in the annotator: everything Claude changed in this round, against the file as it was
+    # when the round began, on every slide it touched (Claude may save several times per round).
+    state["changes"] = (changes if round_["slides"] == sorted(slides) else
+                        profile.change_list(before, deck.working, round_["slides"]))
+    deck.save_state(state)
+    deck.remember({"by": CLAUDE, "reply": reply, "changes": changes})
+    profile.record_changes(deck, before, slides, "Claude 修改", reply, changes=changes)
     for path, sub in deck.submissions():
         if sub["status"] == "read":
             sub["status"] = "done"
@@ -368,6 +397,7 @@ def record(deck, slides, reply, by_user=False):
 
 def reload_external(deck):
     """Re-render after the file was changed in PowerPoint, and log what changed."""
+    settle(deck)
     before = None
     if deck.last_seen.exists():
         before = deck.folder / "before_reload.pptx"
@@ -396,7 +426,7 @@ def open_in_powerpoint(path):
         return False
 
 
-def apply_ops(deck, ops, reply="", by_user=False):
+def apply_ops(deck, ops, reply="", by=CLAUDE):
     """All or nothing: if any edit fails, the file is not changed."""
     if deck.externally_modified():
         reload_external(deck)
@@ -423,10 +453,11 @@ def apply_ops(deck, ops, reply="", by_user=False):
         raise EditError(LOCKED.format(name=working.name))
     tmp = working.with_name(working.stem + ".saving.pptx")
     presentation.save(tmp)
-    kept = snapshot(deck, changed)
+    pictures = {op["slide"] for op in ops if op["op"] not in NOTES_OPS}
+    kept = snapshot(deck, changed, by, pictures)
     try:
         with replacing(deck, tmp):
-            deck.render(changed)
+            deck.render(changed, pictures)
     except BaseException as exc:
         tmp.unlink(missing_ok=True)
         if kept:                    # a version kept for this change only; the round's own stays
@@ -434,12 +465,13 @@ def apply_ops(deck, ops, reply="", by_user=False):
         if isinstance(exc, PermissionError):
             raise EditError(LOCKED.format(name=working.name)) from None
         raise
-    record(deck, changed, reply, by_user)
+    record(deck, changed, reply, by)
     return sorted(changed)
 
 
 def revert(deck):
     """Undo the most recent change."""
+    settle(deck)
     state = deck.state
     if not state.get("history"):
         raise EditError("沒有可以退回的版本")

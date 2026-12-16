@@ -651,11 +651,22 @@ function setAppearance(mode) {
 }
 
 // ---- window and menu ---------------------------------------------------------------
+// What is still being typed in the page (app.js: saveNow) is saved before the program behind it stops.
+const pageSaved = () => Promise.race([
+  Promise.resolve(win?.webContents.executeJavaScript("window.saveNow?.()")).catch(() => {}),
+  new Promise((done) => setTimeout(done, 5000)),
+]);
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, ...settings().bounds, minWidth: 900, minHeight: 600,
     title: app.name, webPreferences: { preload: path.join(__dirname, "preload.js") } });
-  win.on("close", () => saveSettings({ bounds: win.getNormalBounds() }));
+  win.on("close", (event) => {
+    saveSettings({ bounds: win.getNormalBounds() });
+    if (quitting) return;
+    event.preventDefault();     // quit in order (before-quit): the page saves first, then the program stops
+    app.quit();
+  });
   win.on("closed", () => {
     win = null;
     app.quit();     // the 連接 Claude window alone does not keep the app open
@@ -773,7 +784,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!backend) return;
     event.preventDefault();
     if (win) win.hide();
-    stopBackend().then(() => app.quit());
+    pageSaved().then(stopBackend).then(() => app.quit());
   });
   process.on("exit", () => backend?.child?.kill("SIGKILL"));
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => app.quit());

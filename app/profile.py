@@ -301,6 +301,9 @@ def main():
     if command == "status":
         print(f"{where}上次整理後新增 {load_state(deck)['pending']} 則（滿 {THRESHOLD} 則就該整理）")
     elif command == "new":
+        if deck:
+            from . import edit      # what the user is still typing counts too (edit imports this module)
+            edit.settle(deck)
         print(f"{where}的紀錄：{log_path(deck)}")
         print(new_entries(deck).strip() or "沒有新紀錄。")
     elif command == "done":

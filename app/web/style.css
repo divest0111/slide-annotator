@@ -53,17 +53,26 @@ aside { grid-area: side; display: flex; flex-direction: column; position: sticky
 .sideScroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px;
   margin: 0 -16px; padding: 0 16px 20px;
   -webkit-mask: linear-gradient(#000 calc(100% - 20px), transparent); mask: linear-gradient(#000 calc(100% - 20px), transparent); }
-.resizer { grid-row: 1 / span 2; align-self: stretch; position: relative; cursor: col-resize; touch-action: none; z-index: 2; }
+.resizer { grid-row: 1 / span 2; align-self: stretch; position: relative; cursor: col-resize; touch-action: none; z-index: 2;
+  --grip: 42px; }
 #resizeLeft { grid-area: r1; }
 #resizeRight { grid-area: r2; }
 .resizer::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%);
   background: linear-gradient(to bottom, transparent, var(--line-strong) 15%, var(--line-strong) 85%, transparent); opacity: 0; transition: opacity .25s; }
-.resizer::after { content: ""; position: sticky; top: 45vh; display: block; margin: 40vh auto 0; width: 5px; height: 42px; border-radius: 3px;
-  background: var(--line-strong); opacity: .35; transition: opacity .25s, background .25s, height .3s var(--spring); }
+.resizer::after { content: ""; position: sticky; top: 45vh; display: block; margin: 40vh auto 0; width: 5px; height: var(--grip); border-radius: 3px;
+  background: var(--line-strong); opacity: .35; transition: opacity .25s, background .25s, width .3s var(--spring), height .3s var(--spring); }
 .resizer:hover::before, .resizer.dragging::before { opacity: 1; }
-.resizer:hover::after { opacity: 1; background: var(--accent); height: 56px; }
-.resizer.dragging::after { opacity: 1; background: var(--accent); height: 72px; box-shadow: 0 0 14px var(--accent-glow); }
+.resizer:hover { --grip: 56px; }
+.resizer:hover::after { opacity: 1; background: var(--accent); }
+.resizer.dragging { --grip: 72px; }
+.resizer.dragging::after { opacity: 1; background: var(--accent); box-shadow: 0 0 14px var(--accent-glow); }
+/* the same line lying down, in the gap under the slide: drag it up for more of the notes */
+.resizer.across { grid-area: slide; align-self: end; height: 16px; margin-bottom: -16px; cursor: row-resize; }
+.resizer.across::before { inset: 50% 0 auto; width: auto; height: 1px; transform: translateY(-50%);
+  background: linear-gradient(to right, transparent, var(--line-strong) 15%, var(--line-strong) 85%, transparent); }
+.resizer.across::after { position: absolute; inset: 0; margin: auto; width: var(--grip); height: 5px; }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
+body.resizing.y, body.resizing.y * { cursor: row-resize !important; }
 
 /* ---- panels -------------------------------------------------------------------- */
 /* One radius for every panel; the boxes in it are concentric with it (--radius-in, base.css). */
@@ -105,7 +114,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 #slideNo { min-width: 72px; text-align: center; font: 13px var(--display); color: var(--faint); }
 #slideNo b { color: var(--text); font-weight: 600; font-size: 14px; }
 .slideTools { margin-left: auto; display: flex; gap: 6px; align-items: center; }
-#stage { position: relative; background: #fff; border-radius: 12px; line-height: 0; user-select: none; touch-action: none;
+#stage { position: relative; max-width: var(--slide-w, none); margin-inline: auto; background: #fff; border-radius: 12px; line-height: 0; user-select: none; touch-action: none;
   box-shadow: var(--stage-shadow); overflow: hidden; }
 #slideImg { width: 100%; transform-origin: center; }
 /* page change: a soft crossfade from the old image (app.js adds it as .ghost) */
@@ -136,8 +145,9 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* what Claude changed: a green frame that fades in quietly */
 .changed { position: absolute; border: 1px solid #16a35f; border-radius: 6px; background: rgba(22, 163, 95, .06); pointer-events: none;
   box-shadow: 0 0 0 3px rgba(22, 163, 95, .12); animation: fadeIn .5s ease both; }
-.changed span { position: absolute; top: -10px; right: -7px; background: #0f7a46; color: #fff; font: 600 10.5px/18px var(--display);
+.changed span { position: absolute; left: 100%; top: 50%; margin-left: 7px; transform: translateY(-50%); background: #0f7a46; color: #fff; font: 600 10.5px/18px var(--display);
   padding: 0 7px; border-radius: 9px; white-space: nowrap; letter-spacing: .04em; box-shadow: 0 0 0 2px rgba(255, 255, 255, .95); }
+.changed span.inside { left: auto; right: 4px; top: -10px; margin-left: 0; transform: none; }    /* no room beside it (app.js: seatLabels) */
 .changed.focus { animation: ring 1.4s ease-out 1; background: rgba(22, 163, 95, .14); }
 
 /* ---- comment composer -------------------------------------------------------------- */
@@ -265,7 +275,9 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* ---- speaker notes ----------------------------------------------------------------- */
 #notes { white-space: pre-wrap; line-height: 1.9; font-size: 14.5px; position: relative; color: color-mix(in srgb, var(--text) 88%, transparent); user-select: text; }
 #notes .hint { color: var(--faint); }
-#notesEditor { position: relative; display: flex; flex-direction: column; gap: 8px; }
+/* typed straight in: the same lines as the notes it replaces, as tall as what is in it */
+#notesText { field-sizing: content; min-height: 8lh; resize: none; font-size: 14.5px; line-height: 1.9; }
+.saved { margin-left: auto; font-size: 12px; color: var(--faint); }
 .sentence { cursor: pointer; border-radius: 4px; padding: 2px 0; transition: background .2s, color .2s, box-shadow .25s; }
 .sentence:hover { background: var(--accent-soft); color: var(--text); }
 .sentence.selected { background: var(--accent-soft); color: var(--text); box-shadow: 0 0 0 1px var(--accent), 0 0 18px -4px var(--accent-glow); }

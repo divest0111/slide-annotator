@@ -47,58 +47,68 @@ drawTheme(window.appearance.get());
 document.getElementById("help").onclick = () => window.desktop.openHelp();
 document.getElementById("settings").onclick = () => window.desktop.openSettings();
 
-// ---- resizable columns ------------------------------------------------------
-// Drag the line between columns to give the slide or the comment panel more room.
+// ---- draggable dividers --------------------------------------------------------
+// Drag a line to give the slide, its notes or the comment panel more room. Each divider sets one
+// length on <main> and remembers it (localStorage.layout); a double-click goes back to the usual.
 (function initResizers() {
   const main = document.querySelector("main");
   const saved = JSON.parse(localStorage.getItem("layout") || "{}");
   const apply = (name, px) => main.style.setProperty(name, px ? `${Math.round(px)}px` : "");
-  apply("--thumbs-w", saved.thumbs);
-  apply("--side-w", saved.side);
-  const MIN_SLIDE = 380;
+  const box = (node) => node.getBoundingClientRect();
+  const thumbs = () => box(document.getElementById("thumbs")).width;
+  const side = () => box(document.querySelector("aside")).width;
+  const stage = () => box(document.getElementById("stage"));
+  const room = () => box(main).width - 32 - 28 - 380;      // padding + handles + the smallest slide
+  // key: its name in localStorage.layout. size: what it is now. gain: how far it grows for each
+  // pixel the pointer moves right (x) or down (y). range: the smallest and the largest it may be.
+  // fills: at its largest the length is dropped again, so it follows the window.
+  const dividers = {
+    resizeLeft: { key: "thumbs", name: "--thumbs-w", axis: "x", size: thumbs, gain: () => 1,
+                  range: () => [70, Math.min(280, room() - side())] },
+    resizeRight: { key: "side", name: "--side-w", axis: "x", size: side, gain: () => -1,
+                   range: () => [260, Math.min(760, room() - thumbs())] },
+    // the line under the slide: up for more of the notes. The slide keeps its shape, so its
+    // width follows its height.
+    resizeNotes: { key: "slide", name: "--slide-w", axis: "y", size: () => stage().width,
+                   gain: () => stage().width / stage().height, fills: true,
+                   range: () => [240, box(document.getElementById("slideArea")).width] },
+  };
+  const remember = (key, px) => {
+    const layout = JSON.parse(localStorage.getItem("layout") || "{}");
+    if (px) layout[key] = px; else delete layout[key];
+    localStorage.setItem("layout", JSON.stringify(layout));
+  };
 
-  for (const [id, side] of [["resizeLeft", "thumbs"], ["resizeRight", "side"]]) {
+  for (const [id, { key, name, axis, size, gain, range, fills }] of Object.entries(dividers)) {
     const handle = document.getElementById(id);
+    const at = (event) => (axis === "x" ? event.clientX : event.clientY);
     let start = null;
+    apply(name, saved[key]);
     handle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       handle.setPointerCapture(event.pointerId);
-      start = { x: event.clientX,
-                thumbs: document.getElementById("thumbs").getBoundingClientRect().width,
-                side: document.querySelector("aside").getBoundingClientRect().width,
-                total: main.getBoundingClientRect().width };
+      start = { at: at(event), size: size(), gain: gain(), range: range() };
       handle.classList.add("dragging");
-      document.body.classList.add("resizing");
+      document.body.classList.add("resizing", axis);
     });
     handle.addEventListener("pointermove", (event) => {
       if (!start) return;
-      const dx = event.clientX - start.x;
-      const room = start.total - 32 - 28 - MIN_SLIDE;     // padding + handles + smallest slide
-      if (side === "thumbs") {
-        const w = Math.min(Math.max(start.thumbs + dx, 70), Math.min(280, room - start.side));
-        apply("--thumbs-w", w);
-      } else {
-        const w = Math.min(Math.max(start.side - dx, 260), Math.min(760, room - start.thumbs));
-        apply("--side-w", w);
-      }
+      const [least, most] = start.range;
+      const px = Math.min(Math.max(start.size + (at(event) - start.at) * start.gain, least), most);
+      apply(name, fills && px >= most ? null : px);
     });
     const end = () => {
       if (!start) return;
       start = null;
       handle.classList.remove("dragging");
-      document.body.classList.remove("resizing");
-      localStorage.setItem("layout", JSON.stringify({
-        thumbs: parseFloat(main.style.getPropertyValue("--thumbs-w")) || undefined,
-        side: parseFloat(main.style.getPropertyValue("--side-w")) || undefined,
-      }));
+      document.body.classList.remove("resizing", axis);
+      remember(key, parseFloat(main.style.getPropertyValue(name)));
     };
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);
     handle.addEventListener("dblclick", () => {
-      apply(side === "thumbs" ? "--thumbs-w" : "--side-w", null);
-      const layout = JSON.parse(localStorage.getItem("layout") || "{}");
-      delete layout[side];
-      localStorage.setItem("layout", JSON.stringify(layout));
+      apply(name, null);
+      remember(key, null);
     });
   }
 })();
@@ -163,7 +173,7 @@ async function poll() {
     }
     // Claude saved an outline for this deck: refresh the part picker.
     if (mode === "global" && structure && structureVersion !== structureKey()) loadStructure();
-    if (server.version !== seenVersion) {
+    if (server.version !== seenVersion && !notesSaver.sending) {
       const isUpdate = seenVersion !== null;
       seenVersion = server.version;
       const changes = changesNow();
@@ -341,14 +351,16 @@ function updateBadges() {
 }
 
 async function showSlide(n) {
+  finishNotes();
   const target = Math.min(Math.max(n, 1), server.count);
   const direction = Math.sign(target - current);
   current = target;
   const response = await fetch(`/api/slide/${current}`);
   if (!response.ok) return;
   slide = await response.json();
+  slide.notes = notesSaver.get(current)?.text ?? slide.notes;     // typed here a moment ago, still on its way
   selection = null;
-  editingNotes = false;
+  $("notesSaved").textContent = "";
   $("showPrev").hidden = !slide.hasPrev;
   markVersion(false);
   $("revert").hidden = !server.canRevert;
@@ -387,6 +399,17 @@ function setSlideImage(src) {
   };
   img.src = src;
 }
+
+// 改N sits beside its frame, on the blank part of the line, so it covers no words. Where the slide
+// ends before there is room for it, it goes in the frame's corner instead (.inside).
+function seatLabels() {
+  const labels = [...$("overlay").querySelectorAll(".changed span")];
+  labels.forEach((label) => label.classList.remove("inside"));
+  const edge = $("stage").getBoundingClientRect().right;
+  const tight = labels.filter((label) => label.getBoundingClientRect().right > edge);
+  tight.forEach((label) => label.classList.add("inside"));
+}
+new ResizeObserver(seatLabels).observe($("stage"));
 
 function place(node, box) {
   const [x, y, w, h] = box;
@@ -443,6 +466,7 @@ function drawOverlay() {
       node.append(el("span", "", "改" + numbers.join(",")));
       overlay.append(node);
     }
+    seatLabels();
   }
   items.forEach((item, index) => {
     if (item.slide !== current || !item.box) return;
@@ -519,7 +543,8 @@ function splitSentences(text) {
 function drawNotes() {
   const box = $("notes");
   box.hidden = editingNotes;
-  $("notesEditor").hidden = !editingNotes;
+  $("notesText").hidden = !editingNotes;
+  $("editNotes").replaceChildren(svg(editingNotes ? "check" : "edit", 14), editingNotes ? "完成" : "直接修改");
   box.replaceChildren();
   const text = slide.notes || "";
   if (!text.trim()) {
@@ -590,26 +615,84 @@ function pickWords() {
 $("notes").addEventListener("mouseup", pickWords);
 $("notes").addEventListener("touchend", () => setTimeout(pickWords, 350));
 
-$("editNotes").onclick = () => {
-  editingNotes = true;
-  $("notesText").value = slide.notes || "";
-  drawNotes();
-  $("notesText").focus();
-};
-$("cancelNotes").onclick = () => {
-  editingNotes = false;
-  drawNotes();
-};
-$("saveNotes").onclick = () => Kit.busy($("saveNotes"), async () => {
-  try {
-    await post("/api/edit", { ops: [{ op: "set_notes", slide: current, text: $("notesText").value }] });
-    editingNotes = false;
-    drawNotes();
-    toast("講稿已儲存");
-  } catch (error) {
-    toast(error.message, true, 5000);
+// ---- typing straight into the notes: saved as you type -------------------------
+// Saves each key's newest value a moment after the last change, and at once on flush(). One save
+// at a time; what changed meanwhile goes out next, and a save that failed is tried again, so
+// nothing typed is dropped. get(key): the value still on its way; sending: a save is running.
+function autosaver(save, { wait = 2000, retry = 8000, saved, failed } = {}) {
+  const unsaved = new Map();
+  let timer = null, last = Promise.resolve(), sending = 0;
+  const soon = (ms) => { clearTimeout(timer); timer = setTimeout(flush, ms); };
+  function flush() {
+    clearTimeout(timer);
+    for (const [key, value] of unsaved) {
+      last = last.then(async () => {
+        if (unsaved.get(key) !== value) return;       // saved already, or newer words are in line
+        sending += 1;
+        try {
+          await save(key, value);
+          if (unsaved.get(key) === value) unsaved.delete(key);
+          saved?.(key);
+        } catch (error) {
+          soon(retry);
+          failed?.(error);
+        } finally {
+          sending -= 1;
+        }
+      });
+    }
+    return last;
   }
-}, "儲存中…");
+  return {
+    later(key, value) { unsaved.set(key, value); soon(wait); },
+    flush,
+    get: (key) => unsaved.get(key),
+    get sending() { return sending > 0; },
+    get busy() { return unsaved.size > 0; },
+  };
+}
+
+const notesSaver = autosaver(async (n, { deck, text }) => {
+  if (deck !== server.deck) return;      // another presentation is open now: not this one's notes
+  const { version } = await post("/api/edit", { ops: [{ op: "set_notes", slide: n, text }] });
+  if (version === seenVersion + 1) seenVersion = version;     // our own save: nothing to show again
+  $("revert").hidden = false;
+}, {
+  saved: () => { if (!notesSaver.busy) $("notesSaved").textContent = "已儲存"; },
+  failed: (error) => {
+    $("notesSaved").textContent = "還沒儲存";
+    toast(error.message, true, 5000);
+  },
+});
+window.saveNow = notesSaver.flush;      // the desktop app asks for this before it quits
+
+$("notesText").oninput = () => {
+  notesSaver.later(current, { deck: server.deck, text: $("notesText").value });
+  $("notesSaved").textContent = "儲存中…";
+};
+// Leaving the editor (完成, another slide, 送出): what was typed is saved, never dropped.
+function finishNotes() {
+  if (!editingNotes) return;
+  editingNotes = false;
+  slide.notes = $("notesText").value;
+  notesSaver.flush();
+}
+$("editNotes").onclick = () => {
+  if (editingNotes) {
+    finishNotes();
+  } else {
+    editingNotes = true;
+    $("notesText").value = slide.notes || "";
+  }
+  drawNotes();
+  if (editingNotes) $("notesText").focus();
+};
+$("notesText").addEventListener("keydown", (event) => {
+  const done = event.key === "Escape" || ((event.metaKey || event.ctrlKey) && event.key === "Enter");
+  if (!done || event.isComposing) return;
+  event.preventDefault();
+  $("editNotes").click();
+});
 
 // ---- what Claude changed ----------------------------------------------------
 const KINDS = {
@@ -1003,6 +1086,7 @@ $("send").onclick = async () => {
   }
   if (!items.length) return;
   try {
+    await notesSaver.flush();      // Claude reads the file: what was typed is in it first
     const result = await post("/api/submit", { annotations: items });
     const n = items.length;
     items = [];
@@ -1286,7 +1370,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     toggleMic();
   } else if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.isComposing) {
-    if (event.target.id === "notesText") return;
+    if (event.target.id === "notesText") return;      // there it means 完成
     event.preventDefault();
     addComment();
     $("comment").focus({ preventScroll: true });
@@ -1360,6 +1444,7 @@ $("openForm").onsubmit = async (event) => {
   $("openMsg").textContent = "正在用 PowerPoint 轉成圖片，簡報越長越久，請稍候…";
   Kit.busy($("openGo"), async () => {
     try {
+      await notesSaver.flush();      // this presentation's notes first
       const result = await post("/api/open", { path });
       openDialog.close();
       toast(`已開啟 ${result.deck}`);

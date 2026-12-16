@@ -240,6 +240,8 @@ def post(path, query, body):
         annotations = json.loads(body)["annotations"]
         if not annotations:
             return answer({"error": "沒有意見可以送出"}, 400)
+        with deck_lock:     # what the user typed themselves is on record before Claude reads
+            edit.settle(deck)
         number = deck.add_submission(annotations)
         profile.record_comments(deck, annotations)
         with deck_lock:     # the marks of the last edit are no longer needed on screen
@@ -256,7 +258,7 @@ def post(path, query, body):
         return answer({"ok": True, "deck": renamed.working.name, "name": renamed.name})
     with deck_lock:
         if path == "/api/edit":
-            edit.apply_ops(deck, json.loads(body)["ops"], "你的修改已儲存。", by_user=True)
+            edit.apply_ops(deck, json.loads(body)["ops"], "你的修改已儲存。", by=edit.USER)
         elif path == "/api/revert":
             edit.revert(deck)
         elif path == "/api/reload":
@@ -266,4 +268,4 @@ def post(path, query, body):
             deck.save_state(state)
         else:
             return answer({"error": "not found"}, 404)
-    return answer({"ok": True})
+        return answer({"ok": True, "version": deck.state["version"]})

@@ -36,6 +36,7 @@
     <nav id="thumbs" class="scrolls" aria-label="投影片列表"></nav>
     <div id="resizeLeft" class="resizer" role="separator" aria-orientation="vertical" title="拖曳調整寬度，雙擊恢復"></div>
     <div id="resizeRight" class="resizer" role="separator" aria-orientation="vertical" title="拖曳調整寬度，雙擊恢復"></div>
+    <div id="resizeNotes" class="resizer across" role="separator" aria-orientation="horizontal" title="拖曳調整投影片大小，雙擊恢復"></div>
 
     <section id="slideArea">
       <div class="bar">
@@ -105,15 +106,10 @@
       <div class="cardHead">
         <span class="cardTitle"><span data-icon="notes"></span>講稿</span>
         <button id="editNotes" class="ghost small"><span data-icon="edit" data-size="14"></span>直接修改</button>
+        <span id="notesSaved" class="saved" role="status"></span>
       </div>
       <div id="notes"></div>
-      <div id="notesEditor" hidden>
-        <textarea id="notesText" rows="10"></textarea>
-        <div class="row">
-          <button id="saveNotes" class="primary">儲存講稿</button>
-          <button id="cancelNotes">取消</button>
-        </div>
-      </div>
+      <textarea id="notesText" aria-label="講稿" hidden></textarea>
     </section>
   </main>
 

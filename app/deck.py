@@ -110,23 +110,25 @@ class Deck:
         return (self.prev_dir if previous else self.render_dir) / f"slide_{n:03d}.png"
 
     # ---- rendering ------------------------------------------------------
-    def render(self, slides=None):
-        """Render all slides, or only the given slide numbers."""
+    def render(self, slides=None, pictures=None):
+        """Render all slides, or only the given slide numbers. `pictures`: the ones of them that
+        look different; the rest only had their notes changed, which needs no PowerPoint."""
         snapshot = self.folder / "render_input.pptx"
         shutil.copyfile(self.working, snapshot)
         mtime = self.working.stat().st_mtime
-        if sys.platform == "darwin":
-            render_mac(snapshot, self.render_dir, slides)
-        else:
-            render_windows(snapshot, self.render_dir, slides)
-        part_path = self.render_dir / "geometry_part.json"
-        part = read_json(part_path)
-        part_path.unlink()
-
+        draw = slides if pictures is None else pictures
         geometry = self.geometry if slides else {"slides": {}}
-        geometry.update(width=part["width"], height=part["height"], count=part["count"])
-        for slide in part["slides"]:
-            geometry["slides"][str(slide["n"])] = {"shapes": slide["shapes"]}
+        if draw or slides is None:
+            if sys.platform == "darwin":
+                render_mac(snapshot, self.render_dir, draw)
+            else:
+                render_windows(snapshot, self.render_dir, draw)
+            part_path = self.render_dir / "geometry_part.json"
+            part = read_json(part_path)
+            part_path.unlink()
+            geometry.update(width=part["width"], height=part["height"], count=part["count"])
+            for slide in part["slides"]:
+                geometry["slides"][str(slide["n"])] = {"shapes": slide["shapes"]}
         for n, slide in enumerate(Presentation(snapshot).slides, start=1):
             if str(n) in geometry["slides"]:
                 geometry["slides"][str(n)]["notes"] = notes_text(slide)
