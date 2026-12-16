@@ -152,11 +152,21 @@ npm --prefix desktop run dist:mac  # 打包成 desktop/dist/SlidePolish-<版本>
   每個元件長什麼樣、怎麼建立，看 `desktop/kit.html`。用 AI 幫忙改的話，也請它先讀這份。
 - 開發時用 `npm start`，不要每改一次就打包：打包版每次的簽名都不同，macOS 會把它當成新的 App，權限要重新允許。
 - App 只有一條路到程式：Electron 把畫面的請求經過管線交給 `app.bridge`，不開任何連接埠。
-- 打包前 `desktop/scripts/stage.mjs` 會把 `app/`、`requirements/`、`CLAUDE.md` 等程式檔和 [uv](https://docs.astral.sh/uv/)
-  放進 App。App 第一次啟動時把程式複製到使用者的資料夾，之後每次出新版就覆蓋 `app/` 和 `requirements/`，
-  使用者的 `.venv`、`config.json`、`workspace/`、`profile/` 不動。
 - App 的名字只寫在 `app/brand.json`，程式、畫面和打包設定都從它讀。改名時改它，再搜尋 README.md 和 CLAUDE.md。
 - 實驗室預設值放在 `desktop/lab.json`（語音伺服器網址和模型）。**不要放金鑰**：App 放在 GitHub 上誰都能下載。
+
+### 三個地方，各放各的
+
+| 地方 | 誰用 | 裡面有什麼 | AI 在這裡讀到什麼 |
+|---|---|---|---|
+| **專案**（從 GitHub clone） | 要改 App 的開發者 | 全部原始碼、`desktop/`、設計規範 | 根目錄的 `CLAUDE.md`，含最後一節「要改的是 App 本身」→ `desktop/DESIGN.md` |
+| **App 的資料夾**（`~/Library/Application Support/slide-annotator`、`%APPDATA%\slide-annotator`） | App 自己管理 | App 放的：`CLAUDE.md`、`README.md`、`app/`、`requirements/`。設定時建立：`.venv`、`config.json`。使用時產生：`workspace/`、`profile/` | `CLAUDE.md`，只有改簡報的流程。沒有設計規範，也沒有 `desktop/` |
+| **使用者的專案資料夾** | 改簡報的使用者 | 簡報、參考資料、`<檔名>_latest.pptx`、`old_versions/`、`.slide-annotator/` | 對話開在這裡；提示叫它去讀 App 資料夾的 `CLAUDE.md` |
+
+- 專案是唯一的來源。打包前 `desktop/scripts/stage.mjs` 把 `app/`、`requirements/`、`CLAUDE.md`、`README.md` 和 [uv](https://docs.astral.sh/uv/)
+  放進 App，並拿掉 `CLAUDE.md` 裡給開發者的那一節（`<!-- developers -->` 之間）。
+- App 第一次啟動時把程式複製到 App 的資料夾，之後每次出新版覆蓋 `app/` 和 `requirements/`；`.venv`、`config.json`、`workspace/`、`profile/` 不動。
+- 給開發者的東西放在 `desktop/` 或那一節裡，就不會出現在使用者那邊。不要在 App 的資料夾裡改程式，更新時會被覆蓋。
 
 ### 專案結構
 
