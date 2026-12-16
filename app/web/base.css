@@ -182,8 +182,9 @@ textarea:focus { outline: none; background: var(--field-focus); border-color: va
 .capsule > button.icon { width: 32px; height: 32px; }
 
 /* ---- segmented control: one choice of a few ------------------------------------------ */
-/* One control wherever one of a few is chosen: a setting (外觀), the composer's two modes
-   ("even"), the settings window's tab bar (pages.css). A variant sets only what differs:
+/* One control wherever one of a few is chosen (made by Kit.segmented, kit.js, or written as
+   markup): a setting (外觀), the composer's two modes ("even"), the settings window's panes
+   ("tabs"). A variant sets only what differs:
    --seg-r and --seg-pad its shape, --seg-ink and --on-ink its resting and chosen colours.
    Concentric: a segment's corner is the control's, less the padding between them.
    The chosen segment's light is one drop (.glide, added by glass.js) that glides from segment to
@@ -192,11 +193,18 @@ textarea:focus { outline: none; background: var(--field-focus); border-color: va
   display: inline-flex; gap: 2px; padding: var(--seg-pad); border-radius: var(--seg-r); }
 .seg:not(.lg) { background: var(--track); }          /* a track of its own, unless it is glass */
 .seg.even { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }      /* equal segments, filling the width */
+/* a tab bar: an icon over a label in each segment; the chosen one faint, not solid, in the accent */
+.seg.tabs { --seg-pad: 4px; --press-scale: 1.06; --seg-on: var(--tab-on); --seg-on-shadow: var(--tab-on-shadow);
+  --seg-ink: var(--text); --on-ink: var(--accent-ink); }
+.seg.tabs > button { flex-direction: column; gap: 2px; min-width: 78px; padding: 6px 12px 5px; font-size: 12px; }
 .seg > button { padding: 4px 12px; border: 0; border-radius: var(--seg-radius); color: var(--seg-ink, var(--muted));
   --btn-bg: transparent; --btn-hover-bg: transparent; --btn-shadow: none; --btn-blur: none; }
 .seg > button:hover:not(:disabled) { color: var(--text); }
 .seg > button.on { color: var(--on-ink, var(--text)); font-weight: 600; }
 .seg > button:is(.on, .under) .svg { color: var(--on-ink, var(--accent)); }
+/* a segment that needs attention (Kit.flag) */
+.seg > button > .dot { position: absolute; top: 5px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--warm);
+  box-shadow: 0 0 0 2px var(--bg); }
 .gliding { position: relative; --lens-zoom: 1.15; }      /* how much larger a segment is under the lens (iOS: 1.2 to 1.35) */
 .gliding > :not(.glide) { position: relative; z-index: 1; }
 .glide { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: var(--seg-radius);
@@ -208,6 +216,24 @@ textarea:focus { outline: none; background: var(--field-focus); border-color: va
 .gliding.dragging { cursor: grabbing; user-select: none; --press-scale: 1; }      /* the lens is the feedback, not the press */
 .gliding.dragging > .glide { visibility: hidden; transition: none; }
 .gliding.dragging > .under { color: var(--on-ink, var(--text)); transform: scale(var(--lens-zoom)); }
+
+/* ---- branches: what belongs to the item above, each joined to it by a line ------------- */
+/* As replies are in a thread: one line comes down from the item above and turns into each branch
+   with a round corner (the corner of a box inside a panel). Made by Kit.branches (kit.js), or
+   written as a ".branches" right after the item, each branch in an element of its own.
+   --branch-at: where the line comes down, from the left (under the round end of the item above);
+   --branch-reach: how far it turns in; --branch-gap: the space between branches. */
+.branches { --branch-at: 14px; --branch-reach: 16px; --branch-gap: 6px;
+  display: flex; flex-direction: column; gap: var(--branch-gap); margin-top: var(--branch-gap);
+  padding-left: calc(var(--branch-at) + var(--branch-reach)); }
+.branches > * { position: relative; display: flex; min-width: 0; }
+.branches > *::before, .branches > :not(:last-child)::after { content: ""; position: absolute; left: calc(-1 * var(--branch-reach));
+  pointer-events: none; border: 0 solid var(--line-strong); }
+/* into this branch: down from the one above, then round the corner */
+.branches > *::before { top: calc(-1 * var(--branch-gap)); width: var(--branch-reach); height: calc(50% + var(--branch-gap));
+  border-width: 0 0 1px 1px; border-bottom-left-radius: var(--radius-in); }
+/* and on down to the next one, from where the corner left the line */
+.branches > :not(:last-child)::after { top: calc(50% - var(--radius-in)); bottom: calc(-1 * var(--branch-gap)); border-left-width: 1px; }
 
 /* ---- fields ------------------------------------------------------------------------ */
 .field, select { font: inherit; color: inherit; min-width: 0; padding: 7px 13px; border-radius: var(--radius-control);

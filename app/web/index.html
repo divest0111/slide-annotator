@@ -45,7 +45,7 @@
           <button id="nextSlide" class="icon" aria-label="下一頁" title="下一頁（→）"><span data-icon="right"></span></button>
         </div>
         <div class="slideTools">
-          <div id="showPrev" class="seg lg lg-clear" role="tablist" hidden><button id="showBefore" role="tab">修改前</button><button id="showAfter" class="on" role="tab">修改後</button></div>
+          <div id="showPrev" class="seg lg lg-clear" role="tablist" hidden><button data-value="before" role="tab">修改前</button><button data-value="after" class="on" role="tab">修改後</button></div>
           <button id="revert" class="ghost danger" hidden title="把這一輪的修改全部還原"><span data-icon="undo"></span>退回上一版</button>
         </div>
       </div>
@@ -72,9 +72,9 @@
       <button id="openChanges" class="reopen" hidden></button>
 
       <section id="composer" class="card lg composer">
-        <div class="seg even" role="tablist">
-          <button id="modeDetail" class="on" role="tab" title="點投影片上的某一處，針對那裡給意見"><span data-icon="pointer"></span>精修</button>
-          <button id="modeGlobal" role="tab" title="說想達成的目標，Claude 看完整份（或指定範圍）再一起改"><span data-icon="flow"></span>整體方向</button>
+        <div id="mode" class="seg even" role="tablist">
+          <button data-value="detail" class="on" role="tab" title="點投影片上的某一處，針對那裡給意見"><span data-icon="pointer"></span>精修</button>
+          <button data-value="global" role="tab" title="說想達成的目標，Claude 看完整份（或指定範圍）再一起改"><span data-icon="flow"></span>整體方向</button>
         </div>
         <div id="selection"></div>
         <div id="scopes" class="scopes" hidden></div>
@@ -140,6 +140,7 @@
 
   <div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" hidden></button></div>
   <script src="icons.js"></script>
+  <script src="kit.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

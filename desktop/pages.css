@@ -1,6 +1,6 @@
 /* The desktop app's own windows: settings, help (連接 Claude) and status. Built on base.css
    (tokens, buttons, fields, segmented control) and glass.css (material); this file only lays
-   out these pages. Concentric radii: groups 20, pieces inside 12, controls 999. */
+   out these pages. Corners are base.css's three kinds (DESIGN.md). */
 html { color-scheme: light dark; }
 body { font: 14px/1.55 var(--sans); }
 .page { width: min(720px, 100%); margin: 0 auto; padding: 26px 28px 48px; }
@@ -22,14 +22,7 @@ code, pre { font: 12.5px/1.6 ui-monospace, Menlo, monospace; }
 .panes::before { content: ""; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
-/* the segmented control (base.css) as a tab bar on glass: an icon over a label in each segment */
-.seg.paneBar { --seg-pad: 4px; --press-scale: 1.06;
-  --seg-on: var(--tab-on); --seg-on-shadow: var(--tab-on-shadow);        /* a tab bar's chosen item: faint, not solid */
-  --seg-ink: var(--text); --on-ink: var(--accent-ink);
-  --lg-dim: var(--bar-dim); }       /* content scrolls under it: clear glass needs a dimming layer (Apple) to keep its labels legible */
-.seg.paneBar > button { flex-direction: column; gap: 2px; min-width: 78px; padding: 6px 12px 5px; font-size: 12px; }
-.paneBar > button .dot { position: absolute; top: 5px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--warm);
-  box-shadow: 0 0 0 2px var(--bg); }
+.panes > .seg { --lg-dim: var(--bar-dim); }       /* content scrolls under it: clear glass needs a dimming layer (Apple) to keep its labels legible */
 
 /* ---- a group of rows, like System Settings: one glass panel, rows split by hairlines ---------- */
 .group { border-radius: var(--radius); overflow: hidden; --pad: 16px; --radius-in: calc(var(--radius) - var(--pad)); }
@@ -86,7 +79,7 @@ button.busy { opacity: .6; cursor: progress; }
 footer { display: flex; align-items: center; gap: 10px; margin-top: 24px; }
 footer .msg { margin-right: auto; }
 
-/* ---- help: the prompt, numbered steps, tabs ------------------------------------------------- */
+/* ---- help: the prompt, numbered steps -------------------------------------------------------- */
 .prompt { --pad: 16px; --radius-in: calc(var(--radius) - var(--pad)); padding: var(--pad); border-radius: var(--radius);
   display: flex; flex-direction: column; gap: 12px; }
 .prompt pre { margin: 0; padding: 12px 14px; border-radius: var(--radius-in); white-space: pre-wrap; word-break: break-all;
@@ -98,7 +91,6 @@ ol.steps > li::before { content: counter(step); width: 22px; height: 22px; borde
 ol.steps small { display: block; color: var(--muted); font-size: 12.5px; }
 ul.points { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; }
 ul.points li::marker { color: var(--faint); }
-.tabs { display: flex; justify-content: center; margin: 26px 0 14px; }
 .tree { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12.5px; }
 .tree code { white-space: pre; }
 .tree em { font-style: normal; color: var(--muted); }
@@ -127,4 +119,4 @@ details.more pre { margin-top: 6px; }
 /* the prompt to paste into Claude */
 pre.prompt-text { margin: 0; padding: 12px 14px; border-radius: var(--radius-in); white-space: pre-wrap; word-break: break-all;
   background: var(--field-bg); box-shadow: var(--field-shadow); user-select: all; }
-.box > .seg { align-self: flex-start; }
+.box > .seg:not(.even) { align-self: flex-start; }

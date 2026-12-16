@@ -1028,8 +1028,7 @@ function drawTags() {
 function setMode(next) {
   mode = next;
   const global = mode === "global";
-  $("modeDetail").classList.toggle("on", !global);
-  $("modeGlobal").classList.toggle("on", global);
+  Kit.choose($("mode"), mode);
   $("composer").classList.toggle("global", global);
   $("scopes").hidden = !global;
   drawPlaceholder();
@@ -1055,8 +1054,7 @@ function keepDetail() {
   setMode("detail");
   selection = picked;
 }
-$("modeDetail").onclick = () => setMode("detail");
-$("modeGlobal").onclick = () => setMode("global");
+$("mode").addEventListener("choose", (event) => setMode(event.detail.value));
 drawTags();
 
 // ---- picking parts of the deck for 整體方向 ----------------------------------
@@ -1139,11 +1137,9 @@ function drawScopes() {
                            (part.children || []).map((c) => c.name).join("、"));
     head.classList.add("part");
     group.append(head);
-    const subs = el("div", "scopeSubs");
-    (part.children || []).forEach((sec, j) => {
-      subs.append(scopeChip(sec.name, `${i}.${j}`, sec.range, (sec.children || []).map((t) => t.name).join("、")));
-    });
-    if (subs.children.length) group.append(subs);
+    const sections = (part.children || []).map((sec, j) =>
+      scopeChip(sec.name, `${i}.${j}`, sec.range, (sec.children || []).map((t) => t.name).join("、")));
+    if (sections.length) group.append(Kit.branches(sections));
     box.append(group);
   });
 }
@@ -1249,8 +1245,7 @@ $("nextSlide").onclick = () => showSlide(current + 1);
 // 修改前／修改後: which version of the slide is shown
 function markVersion(previous) {
   showingPrevious = previous;
-  $("showBefore").classList.toggle("on", previous);
-  $("showAfter").classList.toggle("on", !previous);
+  Kit.choose($("showPrev"), previous ? "before" : "after");
   $("prevBadge").hidden = !previous;
 }
 function showVersion(previous) {
@@ -1259,8 +1254,7 @@ function showVersion(previous) {
   setSlideImage(`/${previous ? "prev" : "img"}/${current}?v=${server.version}`);
   drawOverlay();
 }
-$("showBefore").onclick = () => showVersion(true);
-$("showAfter").onclick = () => showVersion(false);
+$("showPrev").addEventListener("choose", (event) => showVersion(event.detail.value === "before"));
 // A question before something hard to undo: the desktop app asks natively (a verb on the button);
 // in a browser tab, the browser's own box.
 async function ask({ message, detail, ok }) {

@@ -29,6 +29,7 @@ STATIC = {
     "/icons.js": ("icons.js", "text/javascript; charset=utf-8"),
     "/glass.css": ("glass.css", "text/css; charset=utf-8"),
     "/glass.js": ("glass.js", "text/javascript; charset=utf-8"),
+    "/kit.js": ("kit.js", "text/javascript; charset=utf-8"),
 }
 JSON_TYPE = "application/json; charset=utf-8"
 PICK_SCRIPT = Path(__file__).with_name("pick.ps1")

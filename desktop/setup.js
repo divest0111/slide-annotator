@@ -5,7 +5,6 @@
 // app.setup_wizard and the like and passes their output back.
 const $ = (id) => document.getElementById(id);
 const APP = window.desktop.appName;       // from app/brand.json, through main.js
-const svg = window.Icons.make;            // icons.js
 const query = new URLSearchParams(location.search);
 const WELCOME = query.get("mode") === "welcome";
 
@@ -56,22 +55,14 @@ function row(kind, title, detail, ...actions) {
     el("div", { class: "actions" }, ...actions));
 }
 const group = (...children) => el("div", { class: "group lg" }, ...children);
-const button = (label, onclick, primary = false) => el("button", { class: primary ? "primary" : "", onclick }, label);
+const button = (label, onClick, primary = false) => Kit.button({ label, kind: primary && "primary", onClick });
 const message = (kind, text) => el("p", { class: "msg " + kind }, text);
 // The technical text behind a failure, folded away until asked for.
 const details = (text) => text ? el("details", { class: "more" }, el("summary", {}, "詳細資訊"), el("pre", { class: "log" }, text)) : null;
 
-// A segmented control: options [[id, label]]; picking one moves the light (glass.js) and calls pick.
-function segmented(options, current, pick) {
-  const seg = el("div", { class: "seg", role: "radiogroup" });
-  for (const [id, label] of options) {
-    seg.append(el("button", { class: id === current ? "on" : "", role: "radio", onclick: (e) => {
-      for (const b of seg.children) if (b.tagName === "BUTTON") b.classList.toggle("on", b === e.currentTarget);
-      pick(id);
-    } }, label));
-  }
-  return seg;
-}
+// One choice of a few (kit.js): options [[value, label]].
+const segmented = (options, value, onChoose) =>
+  Kit.segmented({ options: options.map(([value, label]) => ({ value, label })), value, onChoose });
 
 // Runs an action of main.js with the clicked button shown as busy and its output under `box`.
 async function act(target, action, params, box) {
@@ -468,23 +459,18 @@ function renderPanes() {
   const current = list.find((p) => p.id === pane);
   document.title = current.name;              // the window's title names the pane (HIG: Settings)
   $("panes").hidden = false;
-  // The panes sit in one glass capsule, the chosen one lit by a drop that glides (glass.js), as in a
-  // macOS 26 settings toolbar. The capsule is made once, so the drop can glide from pane to pane.
+  // The panes are a tab bar on glass (kit.js), as in a macOS 26 settings toolbar. It is made
+  // once, so its light can glide from pane to pane.
   const ids = list.map((p) => p.id).join();
-  let bar = $("panes").querySelector(".paneBar");
+  let bar = $("panes").firstElementChild;
   if (bar?.dataset.ids !== ids) {
-    bar = el("div", { class: "seg paneBar lg lg-clear", "data-ids": ids, role: "tablist" },
-      ...list.map((p) => el("button", { "data-pane": p.id, role: "tab",
-        onclick: () => { pane = p.id; localStorage.setItem("settingsPane", pane); render(); } },
-        svg(p.icon, 20), el("span", {}, p.name), el("span", { class: "dot", "aria-label": "需要處理", hidden: true }))));
+    bar = Kit.segmented({ tabs: true, glass: true, iconSize: 20, options: list.map((p) => ({ value: p.id, label: p.name, icon: p.icon })),
+      onChoose: (id) => { pane = id; localStorage.setItem("settingsPane", pane); render(); } });
+    bar.dataset.ids = ids;
     $("panes").replaceChildren(bar);
   }
-  for (const button of bar.querySelectorAll("button")) {
-    const chosen = button.dataset.pane === pane;
-    button.classList.toggle("on", chosen);
-    button.setAttribute("aria-selected", String(chosen));
-    button.querySelector(".dot").hidden = !(state && list.find((p) => p.id === button.dataset.pane).attention());
-  }
+  Kit.choose(bar, pane);
+  for (const p of list) Kit.flag(bar, p.id, state && p.attention() && "需要處理");
   // the window shows at once; its contents follow when the check is back
   $("pane").replaceChildren(...(state ? current.parts().flatMap(([heading, part]) => [heading ? el("h2", {}, heading) : null, part()]).filter(Boolean)
                                        : [el("p", { class: "msg note loading" }, "檢查中…")]));
