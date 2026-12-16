@@ -53,6 +53,10 @@ def read_json(path, default=None):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+# A change of ours that has taken longer than this (s) has died; the file is then judged as usual.
+CHANGING_AT_MOST = 300
+
+
 class Deck:
     def __init__(self, folder):
         self.folder = Path(folder)
@@ -132,10 +136,23 @@ class Deck:
         state["rendered_mtime"] = mtime
         self.save_state(state)
 
+    def changing(self, on):
+        """Say that this tool itself is putting a new working file in place and rendering it
+        (edit.replacing), so nobody takes that for a change made elsewhere meanwhile."""
+        state = self.state
+        if on:
+            state["changing"] = time.time()
+        else:
+            state.pop("changing", None)
+        self.save_state(state)
+
     def externally_modified(self):
         """True when the working file changed outside this tool (e.g. in PowerPoint)."""
+        state = self.state
+        if time.time() - state.get("changing", 0) < CHANGING_AT_MOST:
+            return False
         try:
-            return abs(self.working.stat().st_mtime - self.state.get("rendered_mtime", 0)) > 1
+            return abs(self.working.stat().st_mtime - state.get("rendered_mtime", 0)) > 1
         except OSError:
             return False
 

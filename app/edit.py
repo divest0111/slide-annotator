@@ -293,20 +293,25 @@ def prune_versions(deck, state):
 
 
 @contextmanager
-def replacing(working, new):
-    """Put `new` in place of the working file while the block runs (it renders the new file).
+def replacing(deck, new):
+    """Put `new` in place of the deck's working file while the block runs (it renders the new file).
     If the block fails, PowerPoint could not render it: the old file goes back exactly as it was,
     content and time, so the file and what the annotator shows never disagree.
     PermissionError: the working file is open in PowerPoint (Windows locks it)."""
+    working = deck.working
     backup = working.with_name(working.stem + ".before.pptx")
-    os.replace(working, backup)
+    deck.changing(True)
     try:
-        os.replace(new, working)
-        yield
-    except BaseException:
-        os.replace(backup, working)
-        raise
-    backup.unlink(missing_ok=True)
+        os.replace(working, backup)
+        try:
+            os.replace(new, working)
+            yield
+        except BaseException:
+            os.replace(backup, working)
+            raise
+        backup.unlink(missing_ok=True)
+    finally:
+        deck.changing(False)
 
 
 def drop_snapshot(deck):
@@ -420,7 +425,7 @@ def apply_ops(deck, ops, reply="", by_user=False):
     presentation.save(tmp)
     kept = snapshot(deck, changed)
     try:
-        with replacing(working, tmp):
+        with replacing(deck, tmp):
             deck.render(changed)
     except BaseException as exc:
         tmp.unlink(missing_ok=True)
@@ -449,7 +454,7 @@ def revert(deck):
         if deck.image(n).exists():
             shutil.copyfile(deck.image(n), deck.image(n, previous=True))
     try:
-        with replacing(working, tmp):
+        with replacing(deck, tmp):
             deck.render(slides or None)
     except BaseException as exc:
         tmp.unlink(missing_ok=True)
