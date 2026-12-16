@@ -178,7 +178,8 @@ async function poll() {
     const deckChanged = next.deck !== server.deck;
     server = next;
     updateHeader();
-    if (!server.deck) return askForDeckWhenEmpty();
+    showStart(!server.deck);
+    if (!server.deck) return;
     if (deckChanged) {
       items = JSON.parse(localStorage.getItem(storeKey()) || "[]");
       editingIndex = null;
@@ -222,7 +223,7 @@ function setStatus(kind, text) {
 function updateHeader() {
   // The presentation's own name; the working file's full name is on hover. Click it to rename.
   if (!$("deckName").hidden) {
-    $("deckName").textContent = server.name || "還沒開啟簡報";
+    $("deckName").textContent = server.name || "";
     $("deckName").title = server.deck ? `${server.deck}（按一下改名）` : "";
     $("deckName").disabled = !server.name;
   }
@@ -1382,6 +1383,7 @@ $("reload").onclick = async () => {
 };
 
 document.addEventListener("keydown", (event) => {
+  if (!server.deck) return;      // the start page: only the open panel, which the keyboard reaches as usual
   if (event.ctrlKey && event.key.toLowerCase() === "m") {
     event.preventDefault();
     toggleMic();
@@ -1407,85 +1409,97 @@ document.addEventListener("keydown", (event) => {
 
 // ---- open a deck ----------------------------------------------------------
 const openDialog = $("openDialog");
+const DAY = 24 * 60 * 60 * 1000;      // milliseconds
 
+// When a presentation was last used (seconds since 1970), said as shortly as it can be: by the
+// clock for today and yesterday, by the date before that.
+function when(seconds) {
+  const then = new Date(seconds * 1000);
+  const now = new Date();
+  const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const daysAgo = Math.round((midnight(now) - midnight(then)) / DAY);
+  const clock = then.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (daysAgo === 0) return `今天 ${clock}`;
+  if (daysAgo === 1) return `昨天 ${clock}`;
+  const sameYear = then.getFullYear() === now.getFullYear();
+  return then.toLocaleDateString("zh-TW", { year: sameYear ? undefined : "numeric", month: "numeric", day: "numeric" });
+}
+
+// The presentations opened before, newest first: a click opens one.
 async function showRecent() {
   try {
     const { decks } = await (await fetch("/api/recent")).json();
-    const list = $("recentList");
-    list.replaceChildren();
-    for (const deck of decks) {
-      const item = el("li");
+    $("recentList").replaceChildren(...decks.map((deck) => {
+      const folder = deck.path.split(/[\\/]/).slice(-2, -1)[0] || "";
       const button = el("button", "recentItem");
       button.type = "button";
-      button.append(el("strong", "", deck.name), el("span", "", deck.path));
-      button.onclick = () => { $("openPath").value = deck.path; $("openForm").requestSubmit(); };
+      button.title = deck.path;
+      button.append(svg("slide"), el("strong", "", deck.name), el("small", "", folder), el("time", "", when(deck.used)));
+      button.onclick = () => choose(() => deck.path);
+      const item = el("li");
       item.append(button);
-      list.append(item);
-    }
-    $("recentBox").hidden = decks.length === 0;
+      return item;
+    }));
+    $("recentNone").hidden = decks.length > 0;
   } catch (error) {
-    $("recentBox").hidden = true;
+    $("recentList").replaceChildren();
+    $("recentNone").hidden = false;
   }
 }
 
+function say(text, error = false) {
+  $("openMsg").textContent = text;
+  $("openMsg").classList.toggle("error", error);
+}
+
 function openDeckDialog() {
-  $("openMsg").textContent = "";
-  $("openMsg").classList.remove("error");
-  if (!openDialog.open) openDialog.showModal();
+  say("");
+  $("startName").textContent = server.appName || "";
+  // the system's own file window, by its own name on each system
+  setLabel($("browse"), "folder", server.platform === "win32" ? "從檔案總管選擇…" : "從 Finder 選擇…");
+  // over the presentation that is open; with none open it is the page itself (showStart)
+  if (!openDialog.open) {
+    server.deck ? openDialog.showModal() : openDialog.show();
+    openDialog.focus();     // the panel, not its first button: no focus ring on a button nobody chose
+  }
   showRecent();
-  $("openPath").focus();
 }
 $("openDeck").onclick = openDeckDialog;
 $("openClose").onclick = () => openDialog.close();
 
-$("browse").onclick = () => Kit.busy($("browse"), async () => {
-  $("openMsg").textContent = "請在跳出的視窗選擇簡報…";
-  try {
-    const { path } = await post("/api/pick");
-    if (path) $("openPath").value = path;
-    $("openMsg").textContent = "";
-  } catch (error) {
-    $("openMsg").textContent = error.message;
-  }
-});
-
-$("openForm").onsubmit = async (event) => {
-  event.preventDefault();
-  const path = $("openPath").value.trim().replace(/^"|"$/g, "");
-  if (!path) {
-    $("openMsg").textContent = "請先選擇或貼上 pptx 路徑。";
-    return;
-  }
-  $("openMsg").classList.remove("error");
-  $("openMsg").textContent = "正在用 PowerPoint 轉成圖片，簡報越長越久，請稍候…";
-  Kit.busy($("openGo"), async () => {
+// Opens the presentation `where` resolves to (null: none chosen), one at a time. The panel says what
+// is going on: `asking` while the user picks one, then that rendering it takes a while.
+function choose(where, asking = "") {
+  return Kit.busy($("browse"), async () => {
+    say(asking);
     try {
+      const path = await where();
+      if (!path) return say("");
+      say("正在用 PowerPoint 轉成圖片，簡報越長越久，請稍候…");
       await notesSaver.flush();      // this presentation's notes first
       const result = await post("/api/open", { path });
-      openDialog.close();
-      toast(`已開啟 ${result.deck}`);
       await poll();
+      openDialog.close();
+      toast(`已開啟 ${server.name || result.deck}`);      // the presentation's name, as the toolbar shows it
     } catch (error) {
-      $("openMsg").classList.add("error");
-      $("openMsg").textContent = error.message;
+      say(error.message, true);
     }
   });
-};
+}
+$("browse").onclick = () => choose(async () => (await post("/api/pick")).path, "在跳出的視窗選一份簡報…");
 
 // For the desktop app (File > Open, a file dropped on the window or the Dock icon).
 window.openDeckPath = (path) => {
   openDeckDialog();
-  $("openPath").value = path;
-  $("openForm").requestSubmit();
+  choose(() => path);
 };
 
-// With no deck open the page is empty, so ask for one right away (once).
-let askedForDeck = false;
-const askForDeckWhenEmpty = () => {
-  if (!askedForDeck && server && !server.deck) {
-    askedForDeck = true;
-    openDeckDialog();
-  }
-};
+// With no presentation open, as every time the app is opened, the window is the open panel alone
+// (style.css: body.start). It goes once one is open, whoever opened it (here, or a Claude chat).
+function showStart(empty) {
+  document.body.classList.toggle("start", empty);
+  if (empty && !openDialog.open) openDeckDialog();
+  if (!empty && openDialog.open && !openDialog.matches(":modal")) openDialog.close();
+}
 
 poll();

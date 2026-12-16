@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from . import config, edit, profile, structure
-from .deck import RenameError, active_deck, open_deck, rename_deck
+from .deck import RenameError, active_deck, close_deck, open_deck, rename_deck
 from .plugins import Plugins
 from .wait import CLOSED, HEARTBEAT
 
@@ -52,12 +52,15 @@ def answer(data, status=200):
     return Reply(status, JSON_TYPE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
 
 
-def start(deck=None, auto=False, auto_model=None, auto_budget=None):
-    """Once, before the first request: the deck to open, speech, and auto mode."""
+def start(deck=None, auto=False, auto_model=None, auto_budget=None, launch=False):
+    """Once, before the first request: the deck to open, speech, and auto mode.
+    launch: the app has just been opened, so no deck is open until the user picks one."""
     global plugins
     cfg = config.load()
     config.WORKSPACE.mkdir(exist_ok=True)
     CLOSED.unlink(missing_ok=True)
+    if launch:
+        close_deck()
     if deck:
         open_deck(deck)
     plugins = Plugins(cfg)
@@ -118,7 +121,8 @@ def recent_decks(limit=8):
             info = json.loads(state_file.read_text(encoding="utf-8-sig"))
             source = Path(info["source"])
             if source.is_file():
-                found.append((state_file.stat().st_mtime, {"name": source.name, "path": str(source)}))
+                used = state_file.stat().st_mtime
+                found.append((used, {"name": source.stem, "path": str(source), "used": used}))
         except (OSError, ValueError, KeyError):
             continue
     found.sort(key=lambda item: item[0], reverse=True)

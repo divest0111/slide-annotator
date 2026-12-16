@@ -45,7 +45,7 @@
 ## 使用者說「打開簡報精修台」（舊說法「打開標註台」也算）或「改某份簡報」
 
 1. 先看簡報精修台是不是已經開著：`PY -m app.doctor server`。它印出 `running`（有沒有開）、`deck` 和 `source`
-   （開著哪份簡報、原始檔在哪）、`claudeWaiting`（有沒有 Claude 在等意見；跟麥克風無關）。
+   （開著哪份簡報、原始檔在哪；App 剛打開、使用者還沒選簡報時是 null）、`claudeWaiting`（有沒有 Claude 在等意見；跟麥克風無關）。
    - **`running` 是 true**（使用者開著「簡報精修台」App）：直接到第 3 步。
    - **`running` 是 false**：請使用者打開「簡報精修台」App（Mac 在「應用程式」，Windows 在開始選單），開好再繼續。
 2. 沒有 `.venv` 或 `config.json`（只看檔案在不在，不要讀內容）→ 還沒安裝。請使用者打開 App，照它第一次的引導做完；

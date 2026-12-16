@@ -250,6 +250,11 @@ def active_deck():
     return Deck(info["folder"])
 
 
+def close_deck():
+    """No deck is the active one any more. Its records and pictures stay, so it opens again at once."""
+    ACTIVE.unlink(missing_ok=True)
+
+
 def open_deck(pptx_path):
     """Make a deck the active one. Edits go to <name>_latest.pptx; the original stays untouched."""
     source = Path(pptx_path).expanduser().resolve()

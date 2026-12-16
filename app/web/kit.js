@@ -10,6 +10,7 @@
 //                                                          (an icon over a label); glass: on clear glass
 //   Kit.branches(items)                                    what belongs to the item above: put it right after that
 //                                                          item, and a line joins each of these to it
+//   title="…"                                               on any element: its help tag, shown after a short hover (below)
 //   Kit.busy(button, work, label)                          a button's slow work (an async function): until it ends the
 //                                                          button takes no second press, and says `label` if given
 //
@@ -101,6 +102,67 @@
   const adopt = () => { for (const control of document.querySelectorAll(".seg")) choose(control, chosen(control)); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", adopt);
   else adopt();
+
+  // ---- help tags: an element's title, shown sooner than the system shows it (over a second) ----
+  // Whenever an element gets a title (in the page, or set later by code), the title moves to
+  // data-tip, so the system's own tag never shows as well; a control with no words of its own keeps
+  // it as its name. Hovering shows it under the element (above, at the window's bottom); moving on
+  // along a row of tagged controls shows the next one at once.
+  const TIP_DELAY = 400;      // ms of hover before a tag shows
+  const TIP_CHAIN = 600;      // ms after one hides in which the next shows without waiting
+  const TIP_GAP = 8;          // px between the element and its tag
+  let tip = null, tipHost = null, tipTimer = 0, tipHidden = 0;
+  function untitle(el) {
+    const text = el.getAttribute("title");
+    el.removeAttribute("title");
+    el.dataset.tip = text;
+    if (el.dataset.tipNamed || (!el.hasAttribute("aria-label") && !el.textContent.trim())) {
+      el.setAttribute("aria-label", text);
+      el.dataset.tipNamed = "1";
+    }
+    if (el === tipHost && tip?.classList.contains("show")) tip.textContent = text;
+  }
+  function placeTip(host) {
+    tip ||= document.body.appendChild(make("div", { class: "tip", role: "tooltip" }));
+    tip.textContent = host.dataset.tip;
+    const at = host.getBoundingClientRect(), size = tip.getBoundingClientRect();
+    const left = Math.min(Math.max(at.left + at.width / 2 - size.width / 2, TIP_GAP), innerWidth - size.width - TIP_GAP);
+    const below = at.bottom + TIP_GAP;
+    const top = below + size.height <= innerHeight - TIP_GAP ? below : at.top - TIP_GAP - size.height;
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    tip.classList.add("show");
+  }
+  function hideTip() {
+    clearTimeout(tipTimer);
+    if (tip?.classList.contains("show")) {
+      tip.classList.remove("show");
+      tipHidden = performance.now();
+    }
+    tipHost = null;
+  }
+  document.addEventListener("pointerover", (event) => {
+    const host = event.target.closest?.("[data-tip]");
+    if (host === tipHost) return;
+    hideTip();
+    if (!host?.dataset.tip) return;
+    tipHost = host;
+    const soon = performance.now() - tipHidden < TIP_CHAIN;
+    tipTimer = setTimeout(() => host.isConnected && placeTip(host), soon ? 0 : TIP_DELAY);
+  });
+  document.addEventListener("pointerout", (event) => { if (!event.relatedTarget) hideTip(); });
+  for (const type of ["pointerdown", "keydown", "wheel"]) document.addEventListener(type, hideTip, true);
+  window.addEventListener("blur", hideTip);
+  const untitleAll = (root) => {
+    if (root.hasAttribute?.("title")) untitle(root);
+    for (const el of root.querySelectorAll?.("[title]") || []) untitle(el);
+  };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "attributes") { if (record.target.hasAttribute("title")) untitle(record.target); }
+      else for (const node of record.addedNodes) if (node.nodeType === 1) untitleAll(node);
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
+  untitleAll(document.documentElement);
 
   window.Kit = { button, capsule, segmented, branches, busy, choose, chosen, flag };
 })();

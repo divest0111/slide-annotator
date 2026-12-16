@@ -492,7 +492,7 @@ let step = -1;        // -1: the welcome, before the first step
 // What the app is and what is about to be set up (the steps themselves), with one button to begin.
 function welcome() {
   return el("section", { class: "hero" },
-    el("span", { class: "app-mark" }, window.Icons.make("slide", 34)),
+    el("span", { class: "app-mark large" }, window.Icons.make("slide", 34)),
     el("h1", {}, `歡迎使用${APP}`),
     el("p", { class: "muted" }, "在投影片上圈選、給意見，Claude 幫你改。"),
     group(el("div", { class: "box" }, el("ol", { class: "steps" },

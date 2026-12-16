@@ -310,24 +310,47 @@ main:has(#notesText:not([hidden])) { --notes-least: 290px; }      /* typing: roo
   border-radius: 4px; padding: 1px 2px; box-shadow: 0 0 0 1px var(--accent), 0 0 16px -4px var(--accent-glow); animation: selectIn .3s var(--ease); }
 #notes mark.notedPhrase { background: var(--warm-soft); color: inherit; border-radius: 3px; box-shadow: inset 0 -1.5px 0 var(--warm); padding: 0 1px; }
 
-/* ---- open a deck ------------------------------------------------------------------- */
-.openDlg { width: min(560px, calc(100vw - 32px)); padding: 18px; color: var(--text); background: var(--panel-solid);
-  border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow-lift); }
-.openDlg::backdrop { background: rgba(10, 10, 20, .38); backdrop-filter: blur(3px); }
-.openDlg .cardHead { justify-content: space-between; }
-.pathRow { display: flex; gap: 8px; }
-.pathRow input { flex: 1; min-width: 0; padding: 8px 13px; background: var(--sunken); border: 1px solid var(--line);
-  border-radius: var(--radius-control); outline: none; }
-.pathRow input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.recentTitle { margin: 14px 0 6px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
-#recentList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; }
-.recentItem { width: 100%; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; padding: 7px 10px; min-width: 0;
-  --btn-bg: transparent; --btn-line: transparent; --btn-shadow: none; --btn-blur: none; }
+/* ---- open a presentation ----------------------------------------------------------- */
+/* One panel, glass like the others. With a presentation open it comes over it and can be closed.
+   With none open, as every time the app is opened (body.start), it is the page: in the middle,
+   under the app's name, with no head of its own, and the toolbar keeps only what works without one. */
+/* 440 wide: at its tallest (the head and five rows, 440) still small enough for the glass to refract
+   at its edges (glass.js MAX_LENS_AREA) */
+.openDlg { width: min(440px, calc(100vw - 32px)); padding: 0; border: 0; background: none; color: var(--text); overflow: visible; }
+.openDlg:focus { outline: none; }
+/* over a presentation, as Control Center over the home screen (base.css --over-*): the presentation
+   stays behind, blurred and veiled in the page's colours, and the glass shows those colours */
+.openDlg::backdrop { background: var(--page-colours), var(--over-veil);
+  -webkit-backdrop-filter: var(--over-blur); backdrop-filter: var(--over-blur); }
+.openDlg:modal { --muted: var(--over-muted); --faint: var(--over-faint); }
+.openPanel .cardHead { justify-content: space-between; }
+.openHero { display: none; }
+body.start main { display: none; }
+body.start :is(#deckName, #status, .capsule:has(#openDeck)) { display: none; }
+body.start .logo { visibility: hidden; }      /* keeps the toolbar's height; the app's mark is in the middle */
+body.start .openDlg { position: fixed; inset: 0; margin: auto; height: fit-content; }
+body.start .openPanel > .cardHead { display: none; }
+body.start .openHero { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 24px; text-align: center; }
+.openHero h1 { margin: 10px 0 0; font: 650 28px/1.3 var(--display); letter-spacing: .01em; }
+.openHero p { margin: 0; color: var(--muted); }
+.recentTitle { margin: 2px 4px 6px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+/* at most about five rows; in a short window fewer, so the app's name keeps clear of the toolbar
+   (400px: the start page besides the list, and the toolbar's height above and below it) */
+#recentList { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 2px; max-height: clamp(120px, calc(100vh - 400px), 300px); }
+#recentList:empty { display: none; }
+.recentNone { margin: 4px 4px 16px; color: var(--faint); font-size: 13px; }
+/* a row: the presentation's mark, its name over its folder, and when it was last used */
+.recentItem { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
+  text-align: left; padding: 8px 10px; min-width: 0; border-radius: var(--radius-in);
+  --btn-bg: transparent; --btn-shadow: none; }
+.recentItem > .svg { grid-row: 1 / 3; color: var(--accent); }
 .recentItem strong { font-weight: 600; }
-.recentItem span { font-size: 12px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.openDlg .msg { min-height: 1.4em; margin: 14px 0 12px; color: var(--muted); }
-.openDlg .msg.error { color: var(--red); }
-.openDlg .row { justify-content: flex-end; }
+.recentItem small { grid-column: 2; font-size: 12px; color: var(--muted); }
+.recentItem time { grid-column: 3; grid-row: 1 / 3; font-size: 12px; color: var(--faint); }
+.recentItem strong, .recentItem small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.openPanel .msg { margin: 0 4px 12px; color: var(--muted); }
+.openPanel .msg.error { color: var(--red); }
+#browse { width: 100%; }
 
 /* ---- toast ------------------------------------------------------------------------- */
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px) scale(.98); opacity: 0; pointer-events: none;

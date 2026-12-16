@@ -29,6 +29,7 @@
     part("危險的", () => Kit.button({ label: "退回上一版", icon: "undo", kind: "ghost danger" })),
     part("只有圖示", () => Kit.button({ icon: "gear", iconSize: 17, kind: "icon", title: "設定" })),
     part("小的", () => Kit.button({ label: "套用", kind: "small" })),
+    part("滑過的說明（任何元素寫 title 就有）", () => Kit.button({ label: "滑過我", title: "說明在這裡：0.4 秒後出現" })),
     part("不能按", () => Kit.button({ label: "說話", icon: "mic", disabled: true })),
     part("要等的（按一下看）", () => Kit.button({ label: "試轉一頁", kind: "primary",
   onClick: (event) => Kit.busy(event.currentTarget, () => new Promise((done) => setTimeout(done, 2000)), "處理中…") })));

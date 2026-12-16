@@ -113,25 +113,27 @@
     </section>
   </main>
 
-  <dialog id="openDialog" class="openDlg">
-    <form method="dialog" id="openForm">
+  <!-- Open a presentation. With none open, as every time the app is opened, this is the page:
+       the app's name over the panel (style.css: body.start). With one open, the panel comes over it. -->
+  <dialog id="openDialog" class="openDlg" aria-label="開啟簡報" tabindex="-1">
+    <div class="openHero">
+      <span class="app-mark large" aria-hidden="true"><span data-icon="slide" data-size="34"></span></span>
+      <h1 id="startName"></h1>
+      <p>選一份簡報，或把 pptx 拖進視窗</p>
+    </div>
+    <section class="card lg openPanel">
       <div class="cardHead">
         <span class="cardTitle"><span data-icon="folder"></span>開啟簡報</span>
         <button type="button" id="openClose" class="icon" aria-label="關閉"><span data-icon="close"></span></button>
       </div>
-      <div class="pathRow">
-        <input id="openPath" type="text" spellcheck="false" placeholder="貼上 pptx 的完整路徑，或按「瀏覽」">
-        <button type="button" id="browse"><span data-icon="folder"></span>瀏覽…</button>
-      </div>
-      <div id="recentBox" hidden>
+      <div id="recentBox">
         <div class="recentTitle">最近開過</div>
         <ul id="recentList" class="scrolls"></ul>
+        <p id="recentNone" class="recentNone" hidden>開過的簡報會列在這裡</p>
       </div>
       <p id="openMsg" class="msg" role="status"></p>
-      <div class="row">
-        <button type="submit" id="openGo" class="primary">開啟</button>
-      </div>
-    </form>
+      <button type="button" id="browse" class="primary"><span data-icon="folder"></span>選擇簡報…</button>
+    </section>
   </dialog>
 
   <div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" hidden></button></div>

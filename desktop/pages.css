@@ -70,14 +70,11 @@ img.sample { display: block; width: calc(100% - 32px); max-width: 420px; margin:
 /* first run: a welcome (what this is, what gets set up, one button), then one step at a time
    with 上一步／下一步 */
 .hero { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 5vh; text-align: center; }
-.hero .app-mark { width: 72px; height: 72px; border-radius: 20px; margin-bottom: 10px; }
+.hero .app-mark { margin-bottom: 10px; }
 .hero h1 { font-size: 28px; }
 .hero .group { align-self: stretch; margin: 20px 0 16px; text-align: left; }
 .hero > button { min-width: 168px; padding-block: 9px; }
 .welcome-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
-.app-mark { width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(145deg, #7b93ff, #3d5afe 55%, #7c4dff);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 18px -8px rgba(61, 90, 254, .6); }
 .steps-bar { display: flex; gap: 6px; margin: 18px 0 18px; }
 .steps-bar span { flex: 1; height: 4px; border-radius: 2px; background: var(--track); }
 .steps-bar span.done { background: var(--accent); }

@@ -27,6 +27,7 @@ let backend = null;       // {child, ask}: the Python program and how to send it
 let status = null;        // what status.html shows while the annotator page is not up
 let pageReady = false;    // the annotator page is loaded and can take openDeckPath()
 let pendingDeck = null;   // a deck asked for before the page was ready
+let launched = false;     // the program has started once since the app was opened
 let quitting = false;
 let task = null;          // the install or test the settings page is running
 let login = null;         // `claude auth login` while it waits for the user
@@ -182,7 +183,10 @@ function backendArgs() {
 async function connect() {
   let output = "";      // the last lines the program printed (stderr), for the error screen
   const fail = (message) => Object.assign(new Error(message), { output });
-  const child = spawn(python(), backendArgs(), { cwd: home, env: childEnv(), stdio: ["pipe", "pipe", "pipe"] });
+  // Opening the app starts with no presentation open (the page asks which one); starting the
+  // program again later, for new settings, keeps the one that is open.
+  const args = launched ? backendArgs() : [...backendArgs(), "--launch"];
+  const child = spawn(python(), args, { cwd: home, env: childEnv(), stdio: ["pipe", "pipe", "pipe"] });
   const waiting = new Map();      // request id -> resolve
   let next = 1;
   let ready = null;
@@ -235,7 +239,10 @@ async function connect() {
   const deadline = Date.now() + START_TIMEOUT;
   while (Date.now() < deadline) {
     if (stopped) throw fail(stopped);
-    if (await Promise.race([isReady.then(() => true), delay(150, false)])) return { child, ask };
+    if (await Promise.race([isReady.then(() => true), delay(150, false)])) {
+      launched = true;
+      return { child, ask };
+    }
   }
   child.kill();
   throw fail(`程式 ${START_TIMEOUT / 1000} 秒內沒有回應。`);

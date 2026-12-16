@@ -1,7 +1,7 @@
 """The annotator inside the desktop app: the page's requests come over a pipe from Electron, so no
 port is opened and there is no web server. What the requests do is in app.api.
 
-Electron (desktop/main.js) starts   python -m app.bridge [--auto [--auto-model M]]
+Electron (desktop/main.js) starts   python -m app.bridge [--launch] [--auto [--auto-model M]]
 and writes one JSON line per request:
     {"id": 7, "method": "GET", "path": "/api/state", "query": "", "body": "<base64>"}
 It reads one JSON line back per request, in any order (a render can take a while; other
@@ -34,10 +34,11 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))     # so the marker below is removed
 
     parser = argparse.ArgumentParser()
+    parser.add_argument("--launch", action="store_true", help="the app has just been opened: start with no deck open")
     parser.add_argument("--auto", action="store_true", help="run Claude Code for every submission")
     parser.add_argument("--auto-model", help="model for --auto, e.g. sonnet")
     args = parser.parse_args()
-    api.start(None, args.auto, args.auto_model)
+    api.start(None, args.auto, args.auto_model, launch=args.launch)
 
     lock = threading.Lock()
 
