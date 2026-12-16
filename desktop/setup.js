@@ -128,9 +128,9 @@ function pptGroup() {
   box.append(row("ok", "Microsoft PowerPoint", `版本 ${ppt.version || "不明"}`));
 
   if (ppt.appData === false) {
-    // App restarts and macOS asks. The switches in System Settings alone do not hold after an update.
-    box.append(row("warn", "取用其他 App 的資料", "按「重新詢問」，macOS 問的時候按「允許」",
-                   button("重新詢問", () => window.desktop.setup("ask-permissions"), true)));
+    box.append(row("warn", "取用其他 App 的資料", `在「檔案與檔案夾」›「${APP}」打開兩個開關，再按「重新檢查」`,
+                   button("打開系統設定", () => window.desktop.setup("privacy", { pane: "FilesAndFolders" })),
+                   button("重新檢查", recheck, true)));
   } else {
     box.append(row(ppt.appData ? "ok" : "todo", "取用其他 App 的資料", ppt.appData ? "已允許" : "試轉時會檢查"));
   }
@@ -535,6 +535,12 @@ function render() {
 async function load() {
   state = await window.desktop.setup("state");
   render();
+}
+// After the switches were turned on in System Settings: look again, and when macOS now lets the
+// app in, have the program behind the main window start afresh so it gets in as well.
+async function recheck() {
+  await load();
+  if (state.check?.powerpoint.appData !== false) window.desktop.setup("permissions-changed");
 }
 
 render();

@@ -352,7 +352,7 @@ async function start() {
       actions: [["chooseHome", "選擇資料夾…"], ["retry", "重試"]] });
   }
   if (!installed() || !settings().setupDone) return showSetup();
-  const lookAgain = programUpdated || settings().askPermissions;     // see checkPermissions
+  const updated = programUpdated;
   if (programUpdated) {
     showStatus({ title: `正在更新${APP}…`, busy: true });
     const result = await installPackages();
@@ -376,7 +376,7 @@ async function start() {
                         actions: [["retry", "重試"], ["setup", "打開設定"], ["quit", "結束"]] });
   }
   win.loadURL(`${PAGE}/`);
-  if (lookAgain && MAC) checkPermissions();
+  if (updated && MAC) checkPermissions();
 }
 
 // macOS ties what it allowed this app to the exact build (the signature is ad hoc). After an
@@ -394,14 +394,12 @@ function forgetPermissions() {
   }
 }
 
-// After an update, or when the settings asked for it (ask-permissions): is this app still let
-// into PowerPoint's folder? Looking is what makes macOS ask. Still refused: the settings say so,
-// rather than the next render failing.
+// After an update: is this app still let into PowerPoint's folder? Refused means the switches
+// are the old build's, so macOS is made to forget them, once, and the app looks again. Still
+// refused: the settings say what to do (PowerPoint pane), rather than the next render failing.
 async function checkPermissions() {
-  const asked = settings().askPermissions;
-  if (asked) saveSettings({ askPermissions: false });
   let ppt = await doctor("powerpoint");
-  if (ppt.appData === false && !asked) {
+  if (ppt.appData === false) {
     forgetPermissions();
     ppt = await doctor("powerpoint");
   }
@@ -654,13 +652,14 @@ const SETUP = {
     }
     return { ok: true };
   },
-  // 重新詢問: macOS forgets what it recorded for this app, and the app starts afresh and looks
-  // (checkPermissions), which makes macOS ask. A new process, because only that gets what is allowed.
-  "ask-permissions": () => {
-    forgetPermissions();
-    saveSettings({ askPermissions: true });
-    app.relaunch({ args: process.argv.slice(1) });
-    app.quit();
+  // The switches were turned on in System Settings: only a new process gets what macOS now
+  // allows, so the program behind the page starts afresh (what is being typed is saved first).
+  "permissions-changed": async () => {
+    if (backend) {
+      await pageSaved();
+      await restartBackend();
+      await start();
+    }
     return { ok: true };
   },
   "show-home": () => {
