@@ -59,7 +59,7 @@ code, pre { font: 12.5px/1.6 ui-monospace, Menlo, monospace; }
 .msg.bad { color: var(--red); }
 .msg.note { color: var(--muted); }
 .group > .msg { padding: 8px 16px 12px; }
-pre.log { margin: 0; padding: 10px 12px; max-height: 190px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+pre.log { margin: 0; padding: 10px 12px; max-height: 190px; white-space: pre-wrap; word-break: break-word;
   background: var(--track); border-radius: var(--radius-in); user-select: text; }
 .group > pre.log { margin: 8px 16px 12px; }
 img.sample { display: block; width: calc(100% - 32px); max-width: 420px; margin: 4px 16px 14px; border-radius: var(--radius-in);
@@ -120,3 +120,4 @@ details.more pre { margin-top: 6px; }
 pre.prompt-text { margin: 0; padding: 12px 14px; border-radius: var(--radius-in); white-space: pre-wrap; word-break: break-all;
   background: var(--field-bg); box-shadow: var(--field-shadow); user-select: all; }
 .box > .seg:not(.even) { align-self: flex-start; }
+.demo-scroll { max-height: 120px; display: flex; flex-direction: column; gap: 6px; }       /* kit.html */

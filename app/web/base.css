@@ -232,8 +232,29 @@ textarea:focus { outline: none; background: var(--field-focus); border-color: va
 /* into this branch: down from the one above, then round the corner */
 .branches > *::before { top: calc(-1 * var(--branch-gap)); width: var(--branch-reach); height: calc(50% + var(--branch-gap));
   border-width: 0 0 1px 1px; border-bottom-left-radius: var(--radius-in); }
-/* and on down to the next one, from where the corner left the line */
-.branches > :not(:last-child)::after { top: calc(50% - var(--radius-in)); bottom: calc(-1 * var(--branch-gap)); border-left-width: 1px; }
+/* and on down to the end of this one, from where the corner left the line; the next one's line
+   starts there (no stretch is drawn twice: the line is see-through, and would show darker) */
+.branches > :not(:last-child)::after { top: calc(50% - var(--radius-in)); bottom: 0; border-left-width: 1px; }
+
+/* ---- scrolls: a list that scrolls, with soft edges ------------------------------------ */
+/* Where more lies beyond an edge, what is there fades out towards it, so nothing is cut off
+   short; at the very top and the very bottom there is nothing to fade. (Apple's soft scroll edge
+   effect, HIG "Scroll views": content passing under what floats over it blurs and fades out.)
+   For lists and text. Not for what holds glass panels: a mask makes it all their glass can see. */
+@property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes fade-top { to { --fade-top: var(--scroll-fade); } }
+@keyframes fade-bottom { from { --fade-bottom: var(--scroll-fade); } }
+/* The fade is smooth at both of its ends (a smoothstep: .16, .5, .84 at the quarters), so it
+   neither starts nor stops at a visible line. */
+.scrolls { --scroll-fade: 16px; overflow: hidden auto; overscroll-behavior: contain;
+  --scroll-edges: linear-gradient(transparent, rgba(0, 0, 0, .16) calc(var(--fade-top) * .25), rgba(0, 0, 0, .5) calc(var(--fade-top) * .5),
+    rgba(0, 0, 0, .84) calc(var(--fade-top) * .75), #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)), rgba(0, 0, 0, .84) calc(100% - var(--fade-bottom) * .75),
+    rgba(0, 0, 0, .5) calc(100% - var(--fade-bottom) * .5), rgba(0, 0, 0, .16) calc(100% - var(--fade-bottom) * .25), transparent);
+  -webkit-mask: var(--scroll-edges); mask: var(--scroll-edges);
+  animation: fade-top linear both, fade-bottom linear both; animation-timeline: scroll(self), scroll(self);
+  animation-range: 0 var(--scroll-fade), calc(100% - var(--scroll-fade)) 100%; }
 
 /* ---- fields ------------------------------------------------------------------------ */
 .field, select { font: inherit; color: inherit; min-width: 0; padding: 7px 13px; border-radius: var(--radius-control);
@@ -245,4 +266,5 @@ textarea:focus { outline: none; background: var(--field-focus); border-color: va
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes breathe { 50% { opacity: .45; } }
 @keyframes blurIn { from { opacity: 0; filter: blur(4px); } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* (a scrolling list's edges follow its position: that is not motion of its own) */
+@media (prefers-reduced-motion: reduce) { *:not(.scrolls), *::before, *::after { animation: none !important; transition: none !important; } }

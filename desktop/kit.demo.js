@@ -54,6 +54,11 @@
     make("div", "", chip("Introduction"), Kit.branches([chip("Introduction"), chip("Introduction (Cont'd)"), chip("Contributions")])),
     make("p", "", make("code", "", `[上面那一項], Kit.branches([項目, 項目, 項目])`)))));
 
+  // a list taller than its box: class "scrolls" fades it out towards an edge that hides more
+  const lines = make("div", "scrolls demo-scroll", ...Array.from({ length: 14 }, (_, i) => make("div", "", chip(`第 ${i + 1} 項`))));
+  page.append(make("h2", "", "會捲動的清單  class=\"scrolls\"（還有東西的那一邊會淡出，捲到底就不淡）"),
+    make("div", "group lg", make("div", "box", lines)));
+
   onPage("玻璃上的分段選擇（直接放在頁面上）",
     part("放在玻璃上", () => Kit.segmented({ glass: true, options: [{ value: "before", label: "修改前" }, { value: "after", label: "修改後" }], value: "after" })),
     part("分頁列", () => Kit.segmented({ tabs: true, glass: true, iconSize: 20, value: "general", options: [{ value: "general", label: "一般", icon: "gear" },

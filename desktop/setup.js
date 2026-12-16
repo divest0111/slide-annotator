@@ -58,7 +58,7 @@ const group = (...children) => el("div", { class: "group lg" }, ...children);
 const button = (label, onClick, primary = false) => Kit.button({ label, kind: primary && "primary", onClick });
 const message = (kind, text) => el("p", { class: "msg " + kind }, text);
 // The technical text behind a failure, folded away until asked for.
-const details = (text) => text ? el("details", { class: "more" }, el("summary", {}, "詳細資訊"), el("pre", { class: "log" }, text)) : null;
+const details = (text) => text ? el("details", { class: "more" }, el("summary", {}, "詳細資訊"), el("pre", { class: "log scrolls" }, text)) : null;
 
 // One choice of a few (kit.js): options [[value, label]].
 const segmented = (options, value, onChoose) =>
@@ -73,7 +73,7 @@ async function act(target, action, params, box) {
     target.textContent = "處理中…";
   }
   if (box) {
-    logBox = el("pre", { class: "log" });
+    logBox = el("pre", { class: "log scrolls" });
     box.append(logBox);
   }
   try {

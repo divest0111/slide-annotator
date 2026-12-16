@@ -79,7 +79,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* Every slot keeps one size and only transform scales, so the list never shifts under the
    pointer. The slide under the pointer is largest (--s, set by app.js); the current one is larger. */
 #thumbs { grid-area: thumbs; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 16px 8px 20px;
-  max-height: calc(100vh - 86px); overflow: auto; overflow-x: hidden; overscroll-behavior: contain; position: sticky; top: 68px; }
+  max-height: calc(100vh - 86px); position: sticky; top: 68px; }
 .thumb { display: block; width: 68%; padding: 0; border: 0; border-radius: 7px; flex: none; line-height: 0; overflow: visible;
   --btn-bg: transparent; --btn-hover-bg: transparent; --btn-blur: none; --btn-shadow: var(--thumb-ring);
   transform: scale(var(--s, 1)); transform-origin: center; will-change: transform; z-index: 0;
@@ -170,7 +170,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .msg:empty { display: none; }
 
 /* 整體方向: pick parts or sections of the deck */
-.scopes { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow: auto; padding: 2px 4px 4px 2px; }
+.scopes { display: flex; flex-direction: column; gap: 8px; max-height: 300px; padding: 2px 4px 4px 2px; }
 .scopeGroup { display: flex; flex-direction: column; }        /* a part, and its sections as branches (base.css) */
 .scope { --btn-border: 1px; justify-content: flex-start; gap: 7px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; color: var(--muted); max-width: 100%;
   transition: background .2s, color .2s, border-color .2s, box-shadow .25s; }
@@ -227,7 +227,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .ico.image, .ico.size, .ico.box { color: var(--text); }
 .reply { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); border-left: 2px solid var(--green-line); padding-left: 9px; position: relative; }
 .reply:empty { display: none; }
-#changeList { margin: 0; padding: 4px 6px 4px 4px; list-style: none; display: flex; flex-direction: column; gap: 7px; max-height: 28vh; overflow: auto; position: relative; }
+#changeList { margin: 0; padding: 4px 6px 4px 4px; list-style: none; display: flex; flex-direction: column; gap: 7px; max-height: 28vh; position: relative; }
 #changeList li { padding: 8px 10px; border-radius: var(--radius-in); cursor: pointer; font-size: 13px; transform-origin: center;
   background: var(--inlay-bg); box-shadow: var(--inlay-shadow);
   animation: blurIn .4s var(--ease) both; transition: background .2s, transform .25s var(--ease); }
@@ -283,7 +283,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   border-radius: var(--radius-control); outline: none; }
 .pathRow input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .recentTitle { margin: 14px 0 6px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
-#recentList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow-y: auto; overflow-x: hidden; }
+#recentList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; }
 .recentItem { width: 100%; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; padding: 7px 10px; min-width: 0;
   --btn-bg: transparent; --btn-line: transparent; --btn-shadow: none; --btn-blur: none; }
 .recentItem strong { font-weight: 600; }

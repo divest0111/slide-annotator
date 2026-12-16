@@ -33,7 +33,7 @@
   </header>
 
   <main>
-    <nav id="thumbs" aria-label="投影片列表"></nav>
+    <nav id="thumbs" class="scrolls" aria-label="投影片列表"></nav>
     <div id="resizeLeft" class="resizer" role="separator" aria-orientation="vertical" title="拖曳調整寬度，雙擊恢復"></div>
     <div id="resizeRight" class="resizer" role="separator" aria-orientation="vertical" title="拖曳調整寬度，雙擊恢復"></div>
 
@@ -67,7 +67,7 @@
         </div>
         <div id="changeKinds" class="kinds"></div>
         <p id="changeReply" class="reply"></p>
-        <ol id="changeList"></ol>
+        <ol id="changeList" class="scrolls"></ol>
       </section>
       <button id="openChanges" class="reopen" hidden></button>
 
@@ -77,7 +77,7 @@
           <button data-value="global" role="tab" title="說想達成的目標，Claude 看完整份（或指定範圍）再一起改"><span data-icon="flow"></span>整體方向</button>
         </div>
         <div id="selection"></div>
-        <div id="scopes" class="scopes" hidden></div>
+        <div id="scopes" class="scopes scrolls" hidden></div>
         <textarea id="comment" rows="3" placeholder="寫下意見…"></textarea>
         <div id="tags"></div>
         <div class="row">
@@ -129,7 +129,7 @@
       </div>
       <div id="recentBox" hidden>
         <div class="recentTitle">最近開過</div>
-        <ul id="recentList"></ul>
+        <ul id="recentList" class="scrolls"></ul>
       </div>
       <p id="openMsg" class="msg" role="status"></p>
       <div class="row">
