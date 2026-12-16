@@ -132,7 +132,8 @@ async function post(url, body) {
     body: body instanceof Blob ? body : JSON.stringify(body || {}),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || response.statusText);
+  // settings: the settings pane where this is put right, when the program knows (fail offers it)
+  if (!response.ok) throw Object.assign(new Error(data.error || response.statusText), { settings: data.settings });
   return data;
 }
 
@@ -155,6 +156,11 @@ function toast(text, error = false, ms = 2600, action = null) {
   box.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => box.classList.remove("show"), ms);
+}
+// Something did not work: say so. When it is put right in the settings, a button goes there.
+function fail(error) {
+  const fix = error.settings && window.desktop?.openSettings;
+  toast(error.message, true, fix ? 10000 : 5000, fix ? ["打開設定", () => window.desktop.openSettings(error.settings)] : null);
 }
 
 // ---- server state -----------------------------------------------------
@@ -261,7 +267,7 @@ $("deckName").onclick = () => {
       toast(`已改名為「${result.name}」`);
     } catch (error) {
       label.textContent = server.name;
-      toast(error.message, true, 5000);
+      fail(error);
     }
   };
   field.onkeydown = (event) => {
@@ -661,7 +667,7 @@ const notesSaver = autosaver(async (n, { deck, text }) => {
   saved: () => { if (!notesSaver.busy) $("notesSaved").textContent = "已儲存"; },
   failed: (error) => {
     $("notesSaved").textContent = "還沒儲存";
-    toast(error.message, true, 5000);
+    fail(error);
   },
 });
 window.saveNow = notesSaver.flush;      // the desktop app asks for this before it quits
@@ -1211,7 +1217,7 @@ function drawScopes() {
         drawScopes();
         toast(result.listening ? "已請 Claude 整理章節" : "已送出。請到聊天室打「改」", false, 4000);
       } catch (error) {
-        toast(error.message, true, 5000);
+        fail(error);
       }
     };
     ask.append(button);
@@ -1353,7 +1359,7 @@ $("revert").onclick = async () => {
   try {
     await post("/api/revert");
   } catch (error) {
-    toast(error.message, true, 5000);
+    fail(error);
   }
 };
 $("reload").onclick = async () => {
@@ -1361,7 +1367,7 @@ $("reload").onclick = async () => {
   try {
     await post("/api/reload");
   } catch (error) {
-    toast(error.message, true, 5000);
+    fail(error);
   }
 };
 

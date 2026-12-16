@@ -352,6 +352,7 @@ async function start() {
       actions: [["chooseHome", "選擇資料夾…"], ["retry", "重試"]] });
   }
   if (!installed() || !settings().setupDone) return showSetup();
+  const updated = programUpdated;
   if (programUpdated) {
     showStatus({ title: `正在更新${APP}…`, busy: true });
     const result = await installPackages();
@@ -375,6 +376,9 @@ async function start() {
                         actions: [["retry", "重試"], ["setup", "打開設定"], ["quit", "結束"]] });
   }
   win.loadURL(`${PAGE}/`);
+  // macOS ties what it allowed to the exact build, so an update can lose "取用其他 App 的資料".
+  // Say so now, where the two buttons that put it right are, not as an error at the next render.
+  if (updated && MAC && (await doctor("powerpoint")).appData === false) showSetup("powerpoint");
 }
 
 const ACTIONS = {

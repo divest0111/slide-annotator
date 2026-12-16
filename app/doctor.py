@@ -1,6 +1,7 @@
 """Checks and small tests for the desktop app's settings page (desktop/setup.html).
 
   python -m app.doctor check                     what is set up, as JSON
+  python -m app.doctor powerpoint                only PowerPoint and what macOS lets this app do with it
   python -m app.doctor server                    is the annotator open, which deck, is a Claude waiting
                                                  (for Claude: never read config.json, it holds the speech key)
   python -m app.doctor render-test               render one sample slide with PowerPoint
@@ -215,23 +216,11 @@ def render_test():
         result({"ok": True, "seconds": round(time.time() - started, 1),
                 "image": "data:image/png;base64," + base64.b64encode(image.read_bytes()).decode()})
     except Exception as exc:
-        result({"ok": False, "error": render_problem(str(exc)), "detail": str(exc)[-1500:]})
+        known = getattr(exc, "settings", None)       # deck.RenderError: a cause it knows
+        result({"ok": False, "error": str(exc) if known else "PowerPoint 沒有轉成功",
+                "detail": getattr(exc, "detail", str(exc)[-1500:])})
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-
-
-# What a failed render means, in one line the user can act on; the raw text stays in "detail".
-RENDER_PROBLEMS = [
-    (("-1743", "not authorized", "未獲授權", "不允許"), "沒有控制 PowerPoint 的權限：在「自動化」打開 PowerPoint"),
-    (("operation not permitted", "permission denied", "沒有權限"), "被擋下了：允許「取用其他 App 的資料」後重開 App"),
-    (("巨集", "macro"), "PowerPoint 沒有啟用巨集：再試一次，問的時候按「啟用巨集」"),
-    (("找不到 microsoft powerpoint", "not found"), "找不到 Microsoft PowerPoint"),
-]
-
-
-def render_problem(text):
-    low = text.lower()
-    return next((message for keys, message in RENDER_PROBLEMS if any(k in low for k in keys)), "PowerPoint 沒有轉成功")
 
 
 def mic_test(seconds=3):
@@ -307,6 +296,8 @@ def main():
     args = sys.argv[1:] or ["check"]
     if args[0] == "check":
         check()
+    elif args[0] == "powerpoint":
+        result(powerpoint())
     elif args[0] == "server":
         server()
     elif args[0] == "render-test":

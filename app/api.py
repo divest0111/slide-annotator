@@ -160,7 +160,7 @@ def handle(method, path, query="", body=b""):
         return answer({"error": str(exc)}, 400)
     except Exception as exc:
         traceback.print_exc()
-        return answer({"error": str(exc)}, 500)
+        return answer({"error": str(exc), "settings": getattr(exc, "settings", None)}, 500)
 
 
 def get(path, query, body):

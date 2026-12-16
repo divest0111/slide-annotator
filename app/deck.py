@@ -193,6 +193,28 @@ class Deck:
         return number
 
 
+# What a failed render means, in one line the user can act on. All of these are put right in the
+# settings' PowerPoint pane.
+RENDER_PROBLEMS = [
+    (("-1743", "not authorized", "未獲授權", "不允許"), "沒有控制 PowerPoint 的權限：在「自動化」打開 PowerPoint"),
+    (("operation not permitted", "permission denied", "沒有權限"), "macOS 擋下了：允許「取用其他 App 的資料」後重開 App"),
+    (("巨集", "macro"), "PowerPoint 沒有啟用巨集：再試一次，問的時候按「啟用巨集」"),
+    (("找不到 microsoft powerpoint", "not found"), "找不到 Microsoft PowerPoint"),
+]
+
+
+class RenderError(RuntimeError):
+    """PowerPoint did not turn the slides into pictures. The message is the line to act on when
+    the cause is a known one; `detail` is what was reported; `settings` names the settings pane
+    where it is put right (the page offers a button to it)."""
+    def __init__(self, text):
+        self.detail = text[-1500:]
+        low = text.lower()
+        known = next((message for keys, message in RENDER_PROBLEMS if any(k in low for k in keys)), None)
+        self.settings = "powerpoint" if known else None
+        super().__init__(known or f"PowerPoint rendering failed:\n{self.detail}")
+
+
 def render_windows(snapshot, out_dir, slides):
     command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
                "-File", str(RENDER_SCRIPT), "-Deck", str(snapshot), "-OutDir", str(out_dir)]
@@ -200,16 +222,15 @@ def render_windows(snapshot, out_dir, slides):
         command += ["-Slides", ",".join(str(n) for n in sorted(slides))]
     proc = subprocess.run(command, capture_output=True, timeout=600)
     if proc.returncode != 0 or not (out_dir / "geometry_part.json").exists():
-        message = proc.stderr.decode(errors="replace")[-1500:]
-        raise RuntimeError(f"PowerPoint rendering failed:\n{message}")
+        raise RenderError(proc.stderr.decode(errors="replace"))
 
 
 def render_mac(snapshot, out_dir, slides):
     from .mac import powerpoint
     try:
         powerpoint.render(snapshot, out_dir, slides)
-    except powerpoint.PowerPointError as exc:
-        raise RuntimeError(f"PowerPoint rendering failed:\n{str(exc)[-1500:]}") from None
+    except (powerpoint.PowerPointError, PermissionError) as exc:     # PermissionError: macOS keeps
+        raise RenderError(str(exc)) from None                         # this app out of PowerPoint's folder
 
 
 def notes_text(slide):
