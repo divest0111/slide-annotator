@@ -128,9 +128,9 @@ function pptGroup() {
   box.append(row("ok", "Microsoft PowerPoint", `版本 ${ppt.version || "不明"}`));
 
   if (ppt.appData === false) {
-    box.append(row("warn", "取用其他 App 的資料", `在「檔案與檔案夾」›「${APP}」打開兩個開關，再重開 App`,
-                   button("打開系統設定", () => window.desktop.setup("privacy", { pane: "FilesAndFolders" })),
-                   button("重開 App", () => window.desktop.setup("relaunch"), true)));
+    // App restarts and macOS asks. The switches in System Settings alone do not hold after an update.
+    box.append(row("warn", "取用其他 App 的資料", "按「重新詢問」，macOS 問的時候按「允許」",
+                   button("重新詢問", () => window.desktop.setup("ask-permissions"), true)));
   } else {
     box.append(row(ppt.appData ? "ok" : "todo", "取用其他 App 的資料", ppt.appData ? "已允許" : "試轉時會檢查"));
   }

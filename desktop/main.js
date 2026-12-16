@@ -352,7 +352,7 @@ async function start() {
       actions: [["chooseHome", "選擇資料夾…"], ["retry", "重試"]] });
   }
   if (!installed() || !settings().setupDone) return showSetup();
-  const updated = programUpdated;
+  const lookAgain = programUpdated || settings().askPermissions;     // see checkPermissions
   if (programUpdated) {
     showStatus({ title: `正在更新${APP}…`, busy: true });
     const result = await installPackages();
@@ -376,9 +376,36 @@ async function start() {
                         actions: [["retry", "重試"], ["setup", "打開設定"], ["quit", "結束"]] });
   }
   win.loadURL(`${PAGE}/`);
-  // macOS ties what it allowed to the exact build, so an update can lose "取用其他 App 的資料".
-  // Say so now, where the two buttons that put it right are, not as an error at the next render.
-  if (updated && MAC && (await doctor("powerpoint")).appData === false) showSetup("powerpoint");
+  if (lookAgain && MAC) checkPermissions();
+}
+
+// macOS ties what it allowed this app to the exact build (the signature is ad hoc). After an
+// update the switches in System Settings belong to the old build: they turn themselves off as
+// soon as the new one uses them, however often they are turned on. Forgetting what macOS
+// recorded for this app makes it ask afresh, for this build.
+function forgetPermissions() {
+  if (!MAC || !app.isPackaged) return;
+  try {
+    const id = execFileSync("/usr/bin/defaults", ["read", path.join(process.resourcesPath, "..", "Info.plist"),
+                                                  "CFBundleIdentifier"], { encoding: "utf8" }).trim();
+    execFileSync("/usr/bin/tccutil", ["reset", "All", id]);
+  } catch (error) {
+    console.error(error.message);
+  }
+}
+
+// After an update, or when the settings asked for it (ask-permissions): is this app still let
+// into PowerPoint's folder? Looking is what makes macOS ask. Still refused: the settings say so,
+// rather than the next render failing.
+async function checkPermissions() {
+  const asked = settings().askPermissions;
+  if (asked) saveSettings({ askPermissions: false });
+  let ppt = await doctor("powerpoint");
+  if (ppt.appData === false && !asked) {
+    forgetPermissions();
+    ppt = await doctor("powerpoint");
+  }
+  if (ppt.appData === false) showSetup("powerpoint");
 }
 
 const ACTIONS = {
@@ -627,7 +654,11 @@ const SETUP = {
     }
     return { ok: true };
   },
-  relaunch: () => {     // macOS applies a newly allowed "取用其他 App 的資料" only to a new process
+  // 重新詢問: macOS forgets what it recorded for this app, and the app starts afresh and looks
+  // (checkPermissions), which makes macOS ask. A new process, because only that gets what is allowed.
+  "ask-permissions": () => {
+    forgetPermissions();
+    saveSettings({ askPermissions: true });
     app.relaunch({ args: process.argv.slice(1) });
     app.quit();
     return { ok: true };
