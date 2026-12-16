@@ -6,37 +6,42 @@
 :root {
   --lg-tint: rgba(255, 255, 255, .10);
   --lg-solid: rgba(246, 247, 251, .97);          /* Reduce Transparency */
-  --lg-rim: linear-gradient(135deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, .28) 30%,
-            rgba(255, 255, 255, .14) 55%, rgba(255, 255, 255, .42) 100%);
+  /* the edge, as measured on iOS 26: a hairline of light along the top and the bottom, almost none
+     on the sides; a short glow inside it; a faint dark hairline outside */
+  --lg-rim: linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .04) 5px,
+            rgba(255, 255, 255, .04) calc(100% - 5px), rgba(255, 255, 255, .65));
   --lg-rim-opacity: 1;
   --lg-sheen: radial-gradient(120% 70% at 12% -10%, rgba(255, 255, 255, .30), transparent 55%);
-  --lg-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 0 18px rgba(255, 255, 255, .16),
-               0 .5px 0 rgba(20, 30, 60, .05), 0 1px 3px rgba(20, 30, 60, .07), 0 22px 44px -20px rgba(20, 30, 70, .32);
+  --lg-shadow: inset 0 4px 4px -4px rgba(255, 255, 255, 1), inset 0 8px 8px -8px rgba(255, 255, 255, .4),
+               inset 0 -4px 4px -4px rgba(255, 255, 255, .5), inset 0 -8px 8px -8px rgba(255, 255, 255, .3),
+               0 0 0 .5px rgba(20, 30, 60, .22), 0 1px 3px rgba(20, 30, 60, .07), 0 22px 44px -20px rgba(20, 30, 70, .32);
   --lg-fallback: blur(8px) saturate(1.6);        /* where refraction is not available */
   --lg-dim: transparent;                         /* clear glass over bright content */
-  --bar-dim: rgba(250, 250, 253, .58);          /* a bar of clear glass that content scrolls under */
-  /* the lens: nearly clear, a thicker rim lit from the top left */
-  --lens-tint: rgba(255, 255, 255, .12);
-  --lens-rim: linear-gradient(135deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .45) 35%,
-              rgba(255, 255, 255, .3) 60%, rgba(255, 255, 255, .75));
-  --lens-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 14px rgba(255, 255, 255, .22),
-                 0 10px 26px -10px rgba(20, 30, 70, .4);
+  --bar-dim: rgba(248, 248, 251, .88);          /* a bar that content scrolls under: iOS light bars hide about nine tenths of it */
+  /* the lens: clearer and brighter than the bar; a fine edge all round, lit along the top and the
+     bottom, with a band of light inside the bottom edge (iOS) */
+  --lens-tint: rgba(255, 255, 255, .22);
+  --lens-rim: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .3) 6px,
+              rgba(255, 255, 255, .3) calc(100% - 6px), rgba(255, 255, 255, .9));
+  --lens-shadow: inset 0 4px 4px -4px rgba(255, 255, 255, .9), inset 0 -7px 6px -6px rgba(255, 255, 255, .85),
+                 0 0 0 .5px rgba(20, 30, 60, .3), 0 10px 26px -10px rgba(20, 30, 70, .4);
 }
 html.dark {
   --lg-tint: rgba(255, 255, 255, .06);
   --lg-solid: rgba(28, 30, 38, .97);
-  --lg-rim: linear-gradient(135deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, .11) 30%,
-            rgba(255, 255, 255, .05) 55%, rgba(255, 255, 255, .18) 100%);
+  --lg-rim: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .03) 5px,
+            rgba(255, 255, 255, .03) calc(100% - 5px), rgba(255, 255, 255, .45));
   --lg-sheen: radial-gradient(120% 70% at 12% -10%, rgba(255, 255, 255, .10), transparent 55%);
-  --lg-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 18px rgba(255, 255, 255, .05),
-               0 22px 44px -20px rgba(0, 0, 0, .7);
+  --lg-shadow: inset 0 4px 4px -4px rgba(255, 255, 255, .5), inset 0 8px 8px -8px rgba(255, 255, 255, .18),
+               inset 0 -4px 4px -4px rgba(255, 255, 255, .25), inset 0 -8px 8px -8px rgba(255, 255, 255, .12),
+               0 0 0 .5px rgba(0, 0, 0, .6), 0 22px 44px -20px rgba(0, 0, 0, .7);
   --lg-dim: rgba(0, 0, 0, .35);
-  --bar-dim: rgba(22, 22, 28, .62);
-  --lens-tint: rgba(0, 0, 0, .3);
-  --lens-rim: linear-gradient(135deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .2) 35%,
-              rgba(255, 255, 255, .1) 60%, rgba(255, 255, 255, .38));
-  --lens-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 14px rgba(255, 255, 255, .06),
-                 0 12px 30px -10px rgba(0, 0, 0, .7);
+  --bar-dim: rgba(26, 26, 30, .84);
+  --lens-tint: rgba(255, 255, 255, .05);
+  --lens-rim: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .16) 6px,
+              rgba(255, 255, 255, .16) calc(100% - 6px), rgba(255, 255, 255, .55));
+  --lens-shadow: inset 0 4px 4px -4px rgba(255, 255, 255, .45), inset 0 -7px 6px -6px rgba(255, 255, 255, .35),
+                 0 0 0 .5px rgba(0, 0, 0, .55), 0 12px 30px -10px rgba(0, 0, 0, .7);
 }
 
 .lg { position: relative; isolation: isolate; background: var(--lg-tint); box-shadow: var(--lg-shadow);
@@ -44,10 +49,10 @@ html.dark {
 .lg-clear { background: linear-gradient(var(--lg-dim), var(--lg-dim)), var(--lg-tint); }
 /* the lens: over the page, where the pointer holds a selection; refracted harder (glass.js) */
 .lg-lens { position: fixed; left: 0; z-index: 100; display: none; pointer-events: none;
-  --lg-tint: var(--lens-tint); --lg-rim: var(--lens-rim); --lg-rim-width: 1.5px; --lg-shadow: var(--lens-shadow); }
+  --lg-tint: var(--lens-tint); --lg-rim: var(--lens-rim); --lg-rim-width: 1px; --lg-shadow: var(--lens-shadow); }
 .lg-lens.lifted { display: block; }
-/* the rim: a 1px ring whose light fades from the top-left corner */
-.lg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--lg-rim-width, 1px); pointer-events: none;
+/* the rim: a hairline ring, lit along the top and the bottom */
+.lg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--lg-rim-width, .5px); pointer-events: none;
   background: var(--lg-rim); opacity: var(--lg-rim-opacity); z-index: 1; transition: opacity .3s;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
