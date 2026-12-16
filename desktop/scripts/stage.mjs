@@ -27,6 +27,10 @@ for (const item of PROGRAM) {
   const to = path.join(stage, "program", item);
   fs.cpSync(from, to, { recursive: true, filter: (src) => !skip(path.basename(src)) });
 }
+// CLAUDE.md's part for developers (between the two marks) is about changing this repository: the
+// app's copy, which only guides the work on slides, goes without it.
+const guide = path.join(stage, "program", "CLAUDE.md");
+fs.writeFileSync(guide, fs.readFileSync(guide, "utf8").replace(/\n*<!-- developers -->[\s\S]*?<!-- \/developers -->\n?/, "\n"));
 // A fingerprint of the program, so the app knows when its copy is out of date.
 const files = [];
 const walk = (dir) => {
