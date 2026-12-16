@@ -96,7 +96,12 @@
   const LENS_WIDER = .36, LENS_HEIGHT = 1.2;
   // It moves on a spring, a little behind and settling with a slight overshoot, and is drawn out
   // along its way by its speed (a fifth longer at most, and half as much thinner).
-  const LENS_PULL = 1200, LENS_DRAG = 55;       // per s² and per s: stiffness and damping
+  // Timed on an iOS 26 screen recording (Threads, a tap four tabs away): half way in about 70 ms,
+  // there in about 170, a few points past and back.
+  const LENS_PULL = 480, LENS_DRAG = 33;        // per s² and per s: stiffness and damping
+  // The spring is worked out in steps this short however long a frame took: in one step of a
+  // slow frame (under some 36 a second) it would swing ever wider from side to side.
+  const LENS_STEP = 1 / 240, LENS_FRAME_MOST = 1 / 10;       // s
   const LENS_STRETCH = 1 / 8000, LENS_STRETCH_MOST = .2;      // per px/s
   let lens = null;                              // one per page, shown while a selection is held
   let landNow = null;                           // while it flies to its segment after a release: ends that at once
@@ -166,10 +171,12 @@
         { duration: 200, easing: "ease-in" }).finished.then(() => lens.classList.remove("lifted"), () => {});
     };
     const follow = (now) => {
-      const dt = before ? Math.min((now - before) / 1000, 1 / 30) : 1 / 60;
+      for (let rest = before ? Math.min((now - before) / 1000, LENS_FRAME_MOST) : 1 / 60; rest > 0; rest -= LENS_STEP) {
+        const dt = Math.min(rest, LENS_STEP);
+        speed += ((goal - left) * LENS_PULL - speed * LENS_DRAG) * dt;
+        left += speed * dt;
+      }
       before = now;
-      speed += ((goal - left) * LENS_PULL - speed * LENS_DRAG) * dt;
-      left += speed * dt;
       const there = Math.abs(goal - left) < .4 && Math.abs(speed) < 12;
       if (there) { left = goal; speed = 0; before = 0; }
       put();
