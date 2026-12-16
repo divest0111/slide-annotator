@@ -39,7 +39,9 @@ const BRAND = JSON.parse(fs.readFileSync(app.isPackaged
   ? path.join(process.resourcesPath, "program", "app", "brand.json")
   : path.join(__dirname, "..", "app", "brand.json"), "utf8"));
 const APP = BRAND.name;
+const TITLE = `${APP} ${BRAND.english}`;     // as a window's title shows it: both names
 app.setName(APP);
+app.setAboutPanelOptions({ applicationName: TITLE });
 const python = () => (WIN ? path.join(home, ".venv", "Scripts", "python.exe") : path.join(home, ".venv", "bin", "python"));
 const readJson = (file) => {
   try {
@@ -660,7 +662,7 @@ const pageSaved = () => Promise.race([
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, ...settings().bounds, minWidth: 900, minHeight: 600,
-    title: app.name, webPreferences: { preload: path.join(__dirname, "preload.js") } });
+    title: TITLE, webPreferences: { preload: path.join(__dirname, "preload.js") } });
   win.on("close", (event) => {
     saveSettings({ bounds: win.getNormalBounds() });
     if (quitting) return;
@@ -789,7 +791,7 @@ if (!app.requestSingleInstanceLock()) {
   process.on("exit", () => backend?.child?.kill("SIGKILL"));
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => app.quit());
 
-  ipcMain.on("app-name", (event) => { event.returnValue = APP; });
+  ipcMain.on("brand", (event) => { event.returnValue = { name: APP, title: TITLE }; });
   // System Settings › Accessibility › Display, for glass.css
   ipcMain.on("display-settings", (event) => {
     event.returnValue = { reduceTransparency: Boolean(nativeTheme.prefersReducedTransparency),

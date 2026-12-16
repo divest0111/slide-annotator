@@ -83,7 +83,7 @@ def structure_stamp(deck):
 
 def current_state():
     state = {"deck": None, "features": plugins.status, "listening": listening(),
-             "platform": sys.platform, "appName": config.APP,
+             "platform": sys.platform, "appName": config.APP, "appTitle": config.TITLE,
              "root": str(config.ROOT)}
     deck = active_deck()
     if deck is None:

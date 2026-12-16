@@ -485,7 +485,7 @@ let step = 0;
 function renderStep() {
   const list = steps();
   const current = list[step];
-  document.title = APP;
+  document.title = window.desktop.appTitle;
   $("welcome").hidden = $("stepsBar").hidden = $("footer").hidden = false;
   $("welcomeTitle").textContent = current.name;
   $("welcomeLine").textContent = current.line;

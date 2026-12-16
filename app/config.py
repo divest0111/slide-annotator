@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = json.loads((Path(__file__).with_name("brand.json")).read_text(encoding="utf-8"))
 APP = BRAND["name"]             # the app's name for messages; change it in brand.json only
+TITLE = f"{APP} {BRAND['english']}"     # as a window's title shows it: both names
 CONFIG_PATH = ROOT / "config.json"
 MODELS = ROOT / "models"
 WORKSPACE = ROOT / "workspace"

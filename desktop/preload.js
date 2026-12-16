@@ -1,10 +1,12 @@
 "use strict";
 // Runs in the window next to the page (the annotator, status.html or setup.html).
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
+const brand = ipcRenderer.sendSync("brand");       // from app/brand.json, via main.js
 
 // For status.html and setup.html; main.js answers only those pages, except openHelp/openSettings.
 contextBridge.exposeInMainWorld("desktop", {
-  appName: ipcRenderer.sendSync("app-name"),        // from app/brand.json, via main.js
+  appName: brand.name,              // in a sentence
+  appTitle: brand.title,            // as a window's title: both names
   status: () => ipcRenderer.invoke("status"),
   act: (id) => ipcRenderer.send("act", id),
   setup: (action, params) => ipcRenderer.invoke("setup", action, params),

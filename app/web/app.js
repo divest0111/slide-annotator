@@ -212,7 +212,7 @@ function updateHeader() {
     $("deckName").title = server.deck ? `${server.deck}（按一下改名）` : "";
     $("deckName").disabled = !server.name;
   }
-  document.title = server.name ? `${server.name} — ${server.appName}` : server.appName;      // the name: app/brand.json
+  document.title = server.name ? `${server.name} — ${server.appTitle}` : server.appTitle;      // the name: app/brand.json
   // The file changed outside the annotator: say so, and light up the one button that fixes it.
   if (server.stale) setStatus("warn", "簡報在別處改過");
   else if (server.pending) setStatus("wait", server.listening ? "送出中…" : "已送出，到聊天室打「改」");

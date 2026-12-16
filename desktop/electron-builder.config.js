@@ -25,7 +25,7 @@ module.exports = {
       NSMicrophoneUsageDescription: `按下「說話」時，${brand.name}會用麥克風錄下你的意見。`,
     },
   },
-  dmg: { title: `${brand.name} \${version}` },
+  dmg: { title: `${brand.name} ${brand.english} \${version}` },
   win: { icon: "build/icon.png" },
   nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, shortcutName: brand.name },
 };

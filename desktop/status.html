@@ -23,7 +23,7 @@
     "use strict";
     // Starting up, or what went wrong and what to do about it. main.js says what to show.
     const $ = (id) => document.getElementById(id);
-    document.title = window.desktop.appName;      // from app/brand.json
+    document.title = window.desktop.appTitle;     // from app/brand.json
     window.desktop.status().then((status) => {
       if (!status) return;
       $("box").classList.toggle("busy", Boolean(status.busy));
