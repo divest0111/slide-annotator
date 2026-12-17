@@ -90,10 +90,16 @@ const envReady = () => state.env.venv && state.env.config;
 const notReady = (title) => group(row("dim", title, "先安裝程式環境"));
 
 function appearanceGroup() {
-  return group(row(null, "外觀", "",
-    segmented([["system", "跟隨系統"], ["light", "淺色"], ["dark", "深色"]], window.appearance.get(),
-              (mode) => window.appearance.set(mode))));
+  const control = segmented([["system", "跟隨系統"], ["light", "淺色"], ["dark", "深色"]], window.appearance.get(),
+                            (mode) => window.appearance.set(mode));
+  control.id = "appearance";
+  return group(row(null, "外觀", "", control));
 }
+// Changed somewhere else (the toolbar, the menu bar): the 一般 pane shows it at once.
+window.appearance.onChange((mode) => {
+  const control = document.getElementById("appearance");
+  if (control) Kit.choose(control, mode);
+});
 
 function envGroup() {
   const box = group();
