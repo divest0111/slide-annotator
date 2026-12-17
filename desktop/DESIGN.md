@@ -133,6 +133,7 @@
 ## 8. 視窗與流程
 
 - 主視窗：工具列右側是外觀（按一下換一種）、?（連接 Claude）、⚙（設定）。關掉視窗就是結束。〔我們的決定〕標題按一下可以改名。〔[HIG Toolbars › Item groupings][hig-toolbars-groups]：標題旁放改名這類整份文件的指令〕
+- 選單列（螢幕最上面那一列）：工具列上的每個功能在選單列也找得到。「開啟簡報…」「重新讀取」在「檔案」，「外觀」（跟隨系統、淺色、深色，勾著目前的）在「顯示方式」，「連接 Claude…」在「說明」，「設定…」在 App 的選單（Windows 在「檔案」）。〔[HIG Toolbars › macOS][hig-toolbars-mac]〕現在不能用的停用，不藏起來（沒開簡報時「重新讀取」是灰的）。〔[HIG The menu bar › Best practices][hig-menubar]〕加工具列按鈕時，選單列也要一起加。
 - 開始：每次打開 App 都沒有開著的簡報。〔我們的決定，見第 12 節〕畫面中間是 App 的圖示和名稱，下面一個玻璃面板：最近開過的（名稱、資料夾、上次用的時間，新的在上）和「從 Finder 選擇…」（Windows 寫檔案總管；在系統的視窗選了就開）。〔[HIG Writing › Best practices][hig-writing-best]：空畫面要給下一步〕〔[Vercel：All states designed][v-states]〕工具列只留外觀、?、⚙：跟簡報有關的（名稱、Claude 狀態、開啟、重新讀取）整個拿掉，不留空位；鍵盤快捷鍵也不作用。選了、用 App 開 .pptx、或 Claude 開了簡報，才出現投影片。已經有簡報時，同一個面板（加上標題和關閉鈕）蓋在畫面上（見第 4 節）。
 - 設定：獨立視窗，⌘, 打開；分頁「一般、PowerPoint、語音、Claude」放在視窗的工具列；沒有縮小和放大鈕。〔[HIG Settings › macOS][hig-settings-mac]〕改了立刻生效，沒有「完成」鈕；記得上次的分頁；檢查跑完前先顯示分頁和「檢查中…」。〔我們的決定〕
 - 第一次使用：先一頁歡迎（這是什麼、要設定哪幾件、一顆「開始設定」），再跟設定同樣的內容，一步一頁；只有「程式環境」是必要的。〔[HIG Onboarding › Best practices][hig-onboarding]：短、可略過〕
@@ -217,6 +218,7 @@
 [hig-toolbars-best]: https://developer.apple.com/design/human-interface-guidelines/toolbars#Best-practices
 [hig-toolbars-groups]: https://developer.apple.com/design/human-interface-guidelines/toolbars#Item-groupings
 [hig-toolbars-titles]: https://developer.apple.com/design/human-interface-guidelines/toolbars#Titles
+[hig-toolbars-mac]: https://developer.apple.com/design/human-interface-guidelines/toolbars#macOS
 [hig-buttons-style]: https://developer.apple.com/design/human-interface-guidelines/buttons#Style
 [hig-buttons-role]: https://developer.apple.com/design/human-interface-guidelines/buttons#Role
 [hig-color-glass]: https://developer.apple.com/design/human-interface-guidelines/color#Liquid-Glass-color

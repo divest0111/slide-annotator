@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 const brand = ipcRenderer.sendSync("brand");       // from app/brand.json, via main.js
 
-// For status.html and setup.html; main.js answers only those pages, except openHelp/openSettings.
+// For status.html and setup.html; main.js answers only those pages, except openHelp/openSettings/deckOpen.
 contextBridge.exposeInMainWorld("desktop", {
   appName: brand.name,              // in a sentence
   appTitle: brand.title,            // as a window's title: both names
@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld("desktop", {
   onLog: (callback) => ipcRenderer.on("setup-log", (event, line) => callback(line)),
   openHelp: () => ipcRenderer.send("open-help"),     // ? on the annotator page: settings › Claude
   openSettings: (pane) => ipcRenderer.send("open-settings", pane),   // ⚙, or 說話 before speech is set up
+  deckOpen: (open) => ipcRenderer.send("deck-open", open),           // 檔案 › 重新讀取 can be used
   // A native question with a verb on its button (HIG: Alerts): resolves true when confirmed.
   confirm: ({ message, detail, ok }) => ipcRenderer.invoke("confirm", { message, detail, ok }),
   // light / dark / follow the system, for every window (glass.js shows and changes it)

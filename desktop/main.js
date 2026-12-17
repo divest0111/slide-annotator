@@ -717,11 +717,21 @@ const SETUP = {
 
 // Light, dark or follow the system, for every window: pages follow prefers-color-scheme, which
 // nativeTheme sets; they are told the choice so their own controls show it.
+// The same names as the toolbar's button (app.js APPEARANCE) and the settings' 一般 pane.
+const APPEARANCES = [["system", "跟隨系統"], ["light", "淺色"], ["dark", "深色"]];
+
 function setAppearance(mode) {
-  if (!["system", "light", "dark"].includes(mode)) return;
+  if (!APPEARANCES.some(([known]) => known === mode)) return;
   nativeTheme.themeSource = mode;
   if (settings().appearance !== mode) saveSettings({ appearance: mode });
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send("appearance", mode);
+  menuItem(`appearance-${mode}`, (item) => { item.checked = true; });
+}
+
+// A menu item by its id, to change what it shows (checked, enabled).
+function menuItem(id, change) {
+  const item = Menu.getApplicationMenu()?.getMenuItemById(id);
+  if (item) change(item);
 }
 
 // ---- window and menu ---------------------------------------------------------------
@@ -790,7 +800,10 @@ function createWindow() {
       if (level === "error" || level === "warning") console.log(`[page ${level}] ${message} (${String(sourceId).split("/").pop()}:${lineNumber})`);
     });
   }
-  contents.on("did-start-loading", () => { pageReady = false; });
+  contents.on("did-start-loading", () => {
+    pageReady = false;
+    menuItem("reload-deck", (item) => { item.enabled = false; });     // until the page says a deck is open
+  });
   contents.on("did-finish-load", () => {
     pageReady = Boolean(backend) && contents.getURL().startsWith(PAGE);
     if (pageReady && pendingDeck) {
@@ -814,9 +827,12 @@ function createWindow() {
   });
 }
 
+// Every toolbar button is in the menu bar too (HIG: Toolbars › macOS): 開啟簡報 and 重新讀取 in 檔案,
+// 外觀 in 顯示方式, 連接 Claude in 說明, 設定 in the app menu. What cannot be used now is disabled, not hidden.
 function buildMenu() {
   const name = app.name;
   const settingsItem = { label: "設定…", accelerator: "CmdOrCtrl+,", click: () => home && showSetup() };
+  const appearance = settings().appearance || "system";
   return Menu.buildFromTemplate([
     ...(!MAC ? [] : [{ label: name, submenu: [
       { label: `關於${name}`, role: "about" },
@@ -834,6 +850,10 @@ function buildMenu() {
       { label: "開啟簡報…", accelerator: "CmdOrCtrl+O", click: chooseDeck },
       { label: "最近開啟", role: "recentDocuments", submenu: [{ label: "清除選單", role: "clearRecentDocuments" }] },
       { type: "separator" },
+      // enabled while a presentation is open (the page says so: deck-open)
+      { id: "reload-deck", label: "重新讀取", enabled: false,
+        click: () => win?.webContents.executeJavaScript("window.reloadDeck?.()").catch(console.error) },
+      { type: "separator" },
       // the file manager goes by its own name on each system (as in the settings' Claude pane)
       { label: MAC ? "在 Finder 顯示程式資料夾" : "在檔案總管顯示程式資料夾", click: () => home && shell.openPath(home) },
       { type: "separator" },
@@ -847,6 +867,9 @@ function buildMenu() {
       { label: "貼上", role: "paste" },
       { label: "全選", role: "selectAll" }] },
     { label: "顯示方式", submenu: [
+      { label: "外觀", submenu: APPEARANCES.map(([mode, label]) => ({
+        id: `appearance-${mode}`, label, type: "radio", checked: mode === appearance, click: () => setAppearance(mode) })) },
+      { type: "separator" },
       { label: "重新載入", role: "reload" },
       { label: "開發者工具", role: "toggleDevTools" },
       { type: "separator" },
@@ -931,6 +954,10 @@ if (!app.requestSingleInstanceLock()) {
   });
   ipcMain.on("open-deck", (event, file) => openDeck(String(file)));
   ipcMain.on("open-help", () => openHelp());
+  // The annotator page: a presentation is open (true) or it shows the start page (false).
+  ipcMain.on("deck-open", (event, open) => {
+    if (event.sender === win?.webContents) menuItem("reload-deck", (item) => { item.enabled = Boolean(open); });
+  });
   // ⚙ on the annotator page, or a pane it points to (說話 before speech is set up: "voice")
   ipcMain.on("open-settings", (event, pane) => home && showSetup(["general", "powerpoint", "voice", "claude"].includes(pane) ? pane : ""));
   ipcMain.on("appearance-get", (event) => { event.returnValue = nativeTheme.themeSource; });

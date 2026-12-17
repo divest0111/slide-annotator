@@ -39,7 +39,6 @@
 
 規則的出處見 `DESIGN.md` 的「依據」。下面是查過、知道還沒做到的：
 
-- 工具列的「重新讀取」和外觀切換，選單列裡沒有對應的指令。HIG 要每個工具列上的功能在選單列也找得到（[Toolbars › macOS](https://developer.apple.com/design/human-interface-guidelines/toolbars#macOS)）。
 - 講稿只比框多一點點時，會出現只能捲幾 px 的捲軸（Mac 三行、Windows 五行）。Vercel 要只顯示有用的捲軸（[No excessive scrollbars](https://vercel.com/design/guidelines#no-excessive-scrollbars)）。
 
 ## 四、參考

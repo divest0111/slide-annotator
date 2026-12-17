@@ -1418,14 +1418,17 @@ $("revert").onclick = async () => {
     fail(error);
   }
 };
-$("reload").onclick = async () => {
+// 重新讀取: the toolbar's button, and 檔案 › 重新讀取 in the desktop app's menu bar (window.reloadDeck).
+async function reloadDeck() {
+  if (!server.deck) return;
   setStatus("busy", "重新讀取中…");
   try {
     await post("/api/reload");
   } catch (error) {
     fail(error);
   }
-};
+}
+$("reload").onclick = reloadDeck;
 
 document.addEventListener("keydown", (event) => {
   if (!server.deck) return;      // the start page: only the open panel, which the keyboard reaches as usual
@@ -1541,7 +1544,12 @@ window.openDeckPath = (path) => {
 
 // With no presentation open, as every time the app is opened, the window is the open panel alone
 // (style.css: body.start). It goes once one is open, whoever opened it (here, or a Claude chat).
+let deckShown = null;      // what the desktop app's menu was last told
 function showStart(empty) {
+  if (deckShown !== !empty) {
+    deckShown = !empty;
+    window.desktop?.deckOpen?.(deckShown);
+  }
   document.body.classList.toggle("start", empty);
   if (empty && !openDialog.open) openDeckDialog();
   if (!empty && openDialog.open && !openDialog.matches(":modal")) openDialog.close();
