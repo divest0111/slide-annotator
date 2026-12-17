@@ -3,3 +3,5 @@ huggingface_hub
 safetensors
 numpy
 sounddevice
+# Windows: PyTorch needs a newer Visual C++ runtime than many PCs have (see app/plugins/voice.py)
+msvc-runtime; sys_platform == "win32"

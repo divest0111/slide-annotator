@@ -29,6 +29,10 @@ class Recorder:
             # Re-scan devices so a headset plugged in or switched after startup is used.
             sd._terminate()
             sd._initialize()
+            try:        # a desktop PC often has none: say so, not "Error querying device -1"
+                sd.query_devices(kind="input")
+            except (sd.PortAudioError, ValueError) as exc:
+                raise RuntimeError("找不到麥克風：接上麥克風（或有麥克風的耳機）後再按一次") from exc
             chunks = []
             stream = sd.InputStream(
                 samplerate=RATE, channels=1, dtype="int16",

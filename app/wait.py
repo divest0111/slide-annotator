@@ -19,9 +19,10 @@ from .deck import active_deck, read_json, write_json
 HEARTBEAT = config.WORKSPACE / "listening"
 LISTENER = config.WORKSPACE / "listener"    # which wait process receives comments
 CLOSED = config.WORKSPACE / "closed"        # exists after the user closes the annotator
-CLOSED_MESSAGE = "使用者關閉了標註台。不要再啟動 app.wait，用一句話告知即可。"
+CLOSED_MESSAGE = f"使用者關閉了{config.APP}。不要再啟動 app.wait，用一句話告知即可。"
 TAKEN_OVER_MESSAGE = "另一個聊天室接手接收意見了。這邊不要再啟動 app.wait，用一句話告知即可。"
 KIND = {"text": "文字方塊", "picture": "圖片", "table": "表格", "shape": "圖形"}
+PYTHON = ".venv\\Scripts\\python" if sys.platform == "win32" else ".venv/bin/python"
 
 
 def crop(deck, annotation, name):
@@ -140,15 +141,17 @@ def report(deck, submission):
         for n in sorted({a["slide"] for a in submission["annotations"] if a["target"] == "slide"}):
             lines.append(f"（第{n}頁整頁圖：{deck.image(n)}；講稿 {len(notes[str(n)].get('notes', ''))} 字）")
     if any(a["target"] == "deck" for a in submission["annotations"]):
-        lines.append("有整體方向：先執行 .venv\\Scripts\\python -X utf8 -m app.outline [起 迄] 看大綱，"
+        lines.append(f"有整體方向：先執行 {PYTHON} -X utf8 -m app.outline [起 迄] 看大綱，"
                      "照 CLAUDE.md「整體方向」規劃再改。")
     lines += past_edits(deck, sorted({a["slide"] for a in submission["annotations"] if a["slide"]}))
     lines += profile.style_briefing(deck)
     if any(a["target"] != "structure" for a in submission["annotations"]):
-        lines.append("改完後執行：.venv\\Scripts\\python -m app.apply <ops.json> --reply \"改了什麼\"")
-    pending = profile.load_state()["pending"]
+        lines.append(f"改完後執行：{PYTHON} -m app.apply <ops.json> --reply \"改了什麼\"")
+    pending = profile.load_state(deck)["pending"]
     if pending >= profile.THRESHOLD:
-        lines.append(f"已累積 {pending} 則新紀錄：改完後整理風格（步驟見 CLAUDE.md「整理風格」）")
+        lines.append(f"這份簡報已累積 {pending} 則新紀錄：改完後整理（步驟見 CLAUDE.md「整理紀錄」）")
+    lines.append(f"這份簡報的紀錄在 {deck.notes_dir}；操作說明在 {config.ROOT / 'CLAUDE.md'}"
+                 f"（指令都在 {config.ROOT} 執行；這個對話還沒讀過，或記不清楚時，先讀它）")
     return "\n".join(lines)
 
 
@@ -203,6 +206,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--now", action="store_true")
     args = parser.parse_args()
+    # A plain kill (SIGTERM) also leaves through `finally`, so "Claude 在線" does not stay lit.
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     config.WORKSPACE.mkdir(exist_ok=True)
     if args.now:
         print(take_pending() or "目前沒有新的意見。")

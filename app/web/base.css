@@ -1,0 +1,304 @@
+/* The shared design system: the annotator page and the desktop app's own windows (settings,
+   help, status) all use it, so they look and behave the same. Liquid Glass, see desktop/DESIGN.md:
+   content sits on a soft colourful page, controls and panels float above it in glass (glass.css).
+
+   How it is built, so it stays one rule per thing:
+   - Light and dark differ only in the tokens below. Components never say "html.dark ...".
+   - A button draws itself from the --btn-* tokens. Variants and components set tokens, not
+     drawing rules; a surface sets them for what is inside it (a glass panel makes its buttons
+     glass-tinted, a capsule makes its buttons clear).
+   - Material (tint, rim, sheen, shadow) belongs to glass.css; components give shape and layout. */
+
+/* ---- tokens -------------------------------------------------------------------- */
+:root {
+  --bg: #e9edf6;
+  --page-1: rgba(98, 118, 255, .55); --page-2: rgba(40, 200, 225, .45); --page-3: rgba(255, 120, 200, .30); --page-4: rgba(255, 196, 110, .32);
+  --grain: .025;
+  --panel-solid: #ffffff; --sunken: rgba(255, 255, 255, .30); --raise: rgba(255, 255, 255, .62);
+  --text: #101218; --muted: #5a5e6b; --faint: #8f93a0;
+  --line: rgba(255, 255, 255, .65); --line-strong: rgba(120, 128, 160, .28); --highlight: rgba(255, 255, 255, .95);
+  --hairline: rgba(20, 30, 60, .10);
+  --accent: #3d5afe; --accent-2: #5c7cff; --accent-soft: rgba(61, 90, 254, .12); --accent-glow: rgba(61, 90, 254, .28); --accent-ink: #2440d8;
+  --on-accent: #fff;
+  --green: #138a4c; --green-soft: rgba(19, 138, 76, .10); --green-line: rgba(19, 138, 76, .45);
+  --red: #c53a3a; --red-soft: rgba(197, 58, 58, .09);
+  --warm: #c86a12; --warm-soft: rgba(200, 106, 18, .12);
+  --shadow: 0 10px 30px -12px rgba(40, 50, 90, .22);
+  --shadow-lift: 0 18px 40px -14px rgba(40, 50, 90, .30);
+  --tip-bg: rgba(24, 25, 31, .88); --tip-ink: #f3f3f6; --tip-shadow: 0 6px 16px -6px rgba(20, 30, 60, .35);
+  /* a panel over the page, as Control Center over the home screen: the page behind it is blurred
+     until only shapes and colour are left, saturated, and veiled in the page's own colours (light:
+     a light veil; dark: a dark one), so the clear glass shows colour, not grey. Secondary words on
+     that glass (dark: white at less strength, as Apple's vibrancy) */
+  --over-blur: blur(36px) saturate(1.8); --over-veil: rgba(246, 246, 250, .28);
+  --over-muted: var(--muted); --over-faint: var(--faint);
+  --stage-shadow: 0 0 0 1px rgba(255, 255, 255, .8), 0 30px 60px -28px rgba(40, 50, 90, .45);
+  /* corners: three kinds and no others (DESIGN.md). A panel; a box inside a panel (a text area,
+     a list row), concentric with it: the panel's radius less the panel's padding; a control
+     (button, field, chip, segmented control), fully round. A panel with another padding sets
+     --pad and restates --radius-in. The slide and its thumbnails keep their own. */
+  --radius: 26px; --pad: 14px; --radius-in: calc(var(--radius) - var(--pad)); --radius-control: 999px;
+
+  /* buttons on the page */
+  --btn-border: 1px;
+  --btn-bg: rgba(255, 255, 255, .5); --btn-line: rgba(255, 255, 255, .7);
+  --btn-shadow: 0 0 0 .5px rgba(30, 40, 80, .16), inset 0 1px 0 #fff, 0 3px 10px -5px rgba(30, 40, 80, .3);
+  --btn-blur: blur(12px) saturate(1.6);
+  --btn-hover-bg: rgba(255, 255, 255, .78); --btn-hover-line: #fff;
+  --ghost-hover-bg: rgba(255, 255, 255, .6); --ghost-hover-line: rgba(255, 255, 255, .8); --ghost-hover-shadow: inset 0 1px 0 #fff;
+  --primary-bg: linear-gradient(180deg, #6a86ff, #3d5afe);
+  --primary-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 6px rgba(20, 30, 120, .25), 0 10px 24px -8px rgba(61, 90, 254, .55);
+  --primary-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 6px rgba(20, 30, 120, .25), 0 8px 20px -10px rgba(61, 90, 254, .5);
+  /* things set into a glass panel: chips, rows, its buttons and fields */
+  --inlay-bg: rgba(255, 255, 255, .40); --inlay-hover: rgba(255, 255, 255, .62);
+  --inlay-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 .5px rgba(20, 30, 60, .10);
+  --field-bg: rgba(255, 255, 255, .40); --field-focus: rgba(255, 255, 255, .85);
+  --field-shadow: 0 0 0 .5px rgba(30, 40, 80, .14), inset 0 1px 3px rgba(30, 40, 80, .10);
+  /* segmented controls (精修/整體方向, 修改前/修改後) */
+  --track: rgba(20, 30, 60, .06);
+  --seg-on: rgba(255, 255, 255, .85); --seg-on-shadow: 0 1px 2px rgba(20, 30, 60, .14), inset 0 1px 0 #fff;
+  /* a tab bar's chosen item (iOS 26): a faint capsule with a thin lit edge, not a solid one */
+  --tab-on: rgba(20, 30, 60, .07); --tab-on-shadow: inset 0 0 0 .5px rgba(20, 30, 60, .06), inset 0 1px 0 rgba(255, 255, 255, .55);
+  --focus-ring: 2.5px solid rgba(61, 90, 254, .5);
+  --pill-bg: rgba(255, 255, 255, .5); --pill-shadow: inset 0 1px 0 #fff;
+  --thumb-ring: 0 0 0 1px rgba(255, 255, 255, .8), 0 4px 12px -6px rgba(40, 50, 90, .3);
+  --thumb-dim: .8; --thumb-filter: none;
+
+  --ease: cubic-bezier(.22, .8, .24, 1); --spring: cubic-bezier(.34, 1.4, .5, 1);
+  --sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", "Microsoft JhengHei UI", sans-serif;
+}
+html.dark {
+  --bg: #0b0c10;
+  --page-1: rgba(110, 120, 255, .30); --page-2: rgba(40, 200, 225, .18); --page-3: rgba(255, 120, 200, .12); --page-4: transparent;
+  --grain: .035;
+  --panel-solid: #17181e; --sunken: rgba(255, 255, 255, .04); --raise: rgba(255, 255, 255, .07);
+  --text: #e9e9ee; --muted: #9a9ba6; --faint: #5f606b;
+  --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .16); --highlight: rgba(255, 255, 255, .10);
+  --hairline: rgba(255, 255, 255, .10);
+  --accent: #8b95ff; --accent-2: #a7aeff; --accent-soft: rgba(139, 149, 255, .12); --accent-glow: rgba(139, 149, 255, .30); --accent-ink: #b8beff;
+  --on-accent: #0b0c10;
+  --green: #4ade9a; --green-soft: rgba(74, 222, 154, .10); --green-line: rgba(74, 222, 154, .45);
+  --red: #ff7a7a; --red-soft: rgba(255, 122, 122, .10);
+  --warm: #f2b366; --warm-soft: rgba(242, 179, 102, .13);
+  --shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 30px -16px rgba(0, 0, 0, .7);
+  --shadow-lift: 0 18px 40px -14px rgba(0, 0, 0, .8);
+  --tip-bg: rgba(62, 64, 74, .94); --tip-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 8px 18px -6px rgba(0, 0, 0, .6);
+  --over-veil: rgba(11, 12, 16, .8);
+  --over-muted: rgba(255, 255, 255, .66); --over-faint: rgba(255, 255, 255, .46);
+  --stage-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 40px 80px -30px rgba(0, 0, 0, .9);
+
+  --btn-bg: rgba(255, 255, 255, .07); --btn-line: rgba(255, 255, 255, .09);
+  --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+  --btn-blur: none;
+  --btn-hover-bg: rgba(255, 255, 255, .10); --btn-hover-line: rgba(255, 255, 255, .16);
+  --ghost-hover-bg: rgba(255, 255, 255, .06); --ghost-hover-line: rgba(255, 255, 255, .09); --ghost-hover-shadow: none;
+  --primary-bg: linear-gradient(180deg, #a7aeff, #8b95ff);
+  --primary-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 6px 18px -6px var(--accent-glow);
+  --primary-hover-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 10px 26px -6px var(--accent-glow);
+  --inlay-bg: rgba(255, 255, 255, .08); --inlay-hover: rgba(255, 255, 255, .13);
+  --inlay-shadow: inset 0 1px 0 rgba(255, 255, 255, .15);
+  --field-bg: rgba(255, 255, 255, .06); --field-focus: rgba(255, 255, 255, .10);
+  --field-shadow: inset 0 1px 2px rgba(0, 0, 0, .25);
+  --track: rgba(255, 255, 255, .06);
+  --seg-on: rgba(255, 255, 255, .14); --seg-on-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+  --tab-on: rgba(255, 255, 255, .13); --tab-on-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .08), inset 0 1px 0 rgba(255, 255, 255, .12);
+  --focus-ring: 2.5px solid rgba(139, 149, 255, .55);
+  --pill-bg: rgba(255, 255, 255, .04); --pill-shadow: none;
+  --thumb-ring: 0 0 0 1px rgba(255, 255, 255, .09);
+  --thumb-dim: .55; --thumb-filter: saturate(.7);
+}
+/* inside a glass panel, plain buttons take the inlay material */
+.lg { --btn-border: 0px; --btn-bg: var(--inlay-bg); --btn-line: transparent; --btn-shadow: var(--inlay-shadow); --btn-blur: none;
+  --btn-hover-bg: var(--inlay-hover); --btn-hover-line: transparent; }
+
+/* ---- page ---------------------------------------------------------------------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* the page's colours, sized to the window so a large window is as colourful as a small one. They
+   are also laid over the page behind a panel that comes over it (--over-veil, style.css) */
+html {
+  background: var(--bg);
+  --page-colours:
+    radial-gradient(84vw 109vh at 95% 2%, var(--page-1), transparent 68%),
+    radial-gradient(79vw 105vh at -2% 102%, var(--page-2), transparent 68%),
+    radial-gradient(68vw 95vh at 48% 58%, var(--page-3), transparent 70%),
+    radial-gradient(60vw 82vh at 6% 8%, var(--page-4), transparent 70%); }
+body { margin: 0; min-height: 100vh; color: var(--text); font: 14px/1.6 var(--sans); letter-spacing: .005em;
+  -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1;
+  background: var(--page-colours), var(--bg); background-attachment: fixed; }
+/* fine grain, so large surfaces do not look flat */
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: var(--grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+main { position: relative; z-index: 1; }
+::selection { background: var(--accent-glow); }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+/* Windows keeps every scrollbar in view; macOS shows one only while it scrolls. So on Windows
+   (html.win, set by the desktop app) a scrollbar stays out of sight until the pointer is over
+   what it scrolls, then fades in, and the window's own is not drawn. :where keeps these rules as
+   weak as the one above: no control loses a transition of its own to them. */
+@property --scrollbar { syntax: "<color>"; inherits: false; initial-value: transparent; }
+:where(html.win) { scrollbar-width: none; }
+:where(html.win) * { scrollbar-color: var(--scrollbar) transparent; transition: --scrollbar .4s; }
+:where(html.win) *:hover { --scrollbar: var(--line-strong); }
+
+/* the app's mark (its icon drawn in the page): .large where the app greets (welcome, start) */
+.app-mark { width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(145deg, #7b93ff, #3d5afe 55%, #7c4dff);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 18px -8px rgba(61, 90, 254, .6); }
+.app-mark.large { width: 72px; height: 72px; border-radius: 20px; }
+
+/* help tag (kit.js): a short dark label next to what it explains, over everything */
+.tip { position: fixed; left: 0; top: 0; z-index: 1000; max-width: min(420px, calc(100vw - 16px)); padding: 5px 11px;
+  border-radius: var(--radius-control); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; pointer-events: none;
+  color: var(--tip-ink); background: var(--tip-bg); box-shadow: var(--tip-shadow);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  opacity: 0; transition: opacity .12s; }
+.tip.show { opacity: 1; }
+
+/* ---- controls ------------------------------------------------------------------ */
+.svg { display: inline-flex; flex: none; line-height: 0; }
+button, textarea, input { font: inherit; color: inherit; }
+/* A button draws itself from the --btn-* tokens. A variant or a component changes the tokens,
+   not the drawing rules, so hover, glass panels and dark mode all keep working for it.
+   Glass buttons (class "lg") keep their glass when hovered. */
+button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 6px 13px; border-radius: var(--radius-control); cursor: pointer; letter-spacing: .01em;
+  background: var(--btn-bg); border: var(--btn-border) solid var(--btn-line); box-shadow: var(--btn-shadow);
+  -webkit-backdrop-filter: var(--btn-blur); backdrop-filter: var(--btn-blur);
+  transition: background .2s var(--ease), border-color .2s var(--ease), color .2s, transform .18s var(--spring), box-shadow .25s var(--ease); }
+button:not(.lg):hover:not(:disabled) { background: var(--btn-hover-bg); border-color: var(--btn-hover-line);
+  box-shadow: var(--btn-hover-shadow, var(--btn-shadow)); }
+/* pressed: shrinks a little; glass controls grow instead, as Liquid Glass does (--press-scale) */
+button:active:not(:disabled) { transform: scale(var(--press-scale, .965)); }
+button:disabled { opacity: .4; cursor: default; }
+button.busy { opacity: .6; cursor: progress; }      /* Kit.busy: its work is running */
+/* the keyboard's place: a ring around the control, outside its own edge and shadow, as macOS draws it */
+button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+input:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); }
+
+button.primary { color: var(--on-accent); font-weight: 600; overflow: hidden; --btn-border: 0px;
+  --btn-bg: var(--primary-bg); --btn-hover-bg: var(--primary-bg); --btn-line: transparent; --btn-hover-line: transparent;
+  --btn-shadow: var(--primary-shadow); --btn-hover-shadow: var(--primary-hover-shadow); --btn-blur: none; }
+button.primary:hover:not(:disabled) { filter: brightness(1.04); }
+button.primary:active:not(:disabled) { transform: scale(.97); }
+/* not available yet (送出 with nothing to send): frosted glass with a faint label, not a faded blue */
+button.primary:disabled { opacity: 1; color: var(--faint); --btn-bg: var(--inlay-bg); --btn-shadow: var(--inlay-shadow); --btn-blur: blur(12px) saturate(1.6); }
+
+button.ghost, button.icon { color: var(--muted); --btn-border: 1px;
+  --btn-bg: transparent; --btn-line: transparent; --btn-shadow: none; --btn-blur: none;
+  --btn-hover-bg: var(--ghost-hover-bg); --btn-hover-line: var(--ghost-hover-line); --btn-hover-shadow: var(--ghost-hover-shadow); }
+button.ghost:hover:not(:disabled), button.icon:hover:not(:disabled) { color: var(--text); }
+button.danger { --btn-hover-bg: var(--red-soft); --btn-hover-line: transparent; --btn-hover-shadow: none; }
+button.ghost.danger:hover:not(:disabled) { color: var(--red); }
+button.icon { width: 30px; height: 30px; padding: 0; }
+/* a control that cannot act yet but says why on hover and leads to the fix (not disabled) */
+button.unavailable { color: var(--faint); }
+button.unavailable .svg { opacity: .7; }
+/* the one control that fixes what the status line says (e.g. 重新讀取 after an outside change) */
+button.attention { color: var(--accent-ink); --btn-bg: var(--accent-soft); --btn-hover-bg: var(--accent-soft); }
+button.small { font-size: 12.5px; padding: 3px 9px; }
+button.recording { background: var(--red); border-color: transparent; color: #fff; box-shadow: 0 0 0 0 var(--red-soft); animation: recPulse 1.4s ease-out infinite; }
+
+textarea { width: 100%; padding: 10px 12px; border-radius: var(--radius-in); resize: vertical; line-height: 1.6;
+  background: var(--field-bg); border: 1px solid transparent; box-shadow: var(--field-shadow);
+  transition: border-color .2s, background .2s, box-shadow .25s var(--ease); }
+textarea::placeholder { color: var(--faint); }
+textarea:focus { outline: none; background: var(--field-focus); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+
+/* ---- capsule: a group of related controls (toolbar groups, the slide pager) -------------- */
+/* Its buttons grow when pressed and light up under the pointer (glass.css), like Liquid Glass.
+   Concentric: the capsule and the buttons in it are all fully round. */
+.capsule { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius-control); --press-scale: 1.08;
+  --ghost-hover-bg: rgba(127, 127, 160, .16); --ghost-hover-line: transparent; --ghost-hover-shadow: none; }
+.capsule > button { border: 0; }
+.capsule > button.icon { width: 32px; height: 32px; }
+
+/* ---- segmented control: one choice of a few ------------------------------------------ */
+/* One control wherever one of a few is chosen (made by Kit.segmented, kit.js, or written as
+   markup): a setting (外觀), the composer's two modes ("even"), the settings window's panes
+   ("tabs"). A variant sets only what differs:
+   --seg-r and --seg-pad its shape, --seg-ink and --on-ink its resting and chosen colours.
+   Concentric: a segment's corner is the control's, less the padding between them.
+   The chosen segment's light is one drop (.glide, added by glass.js) that glides from segment to
+   segment with a little overshoot, as Liquid Glass selections do. */
+.seg { --seg-r: var(--radius-control); --seg-pad: 3px; --seg-radius: calc(var(--seg-r) - var(--seg-pad));
+  display: inline-flex; gap: 2px; padding: var(--seg-pad); border-radius: var(--seg-r); }
+.seg:not(.lg) { background: var(--track); }          /* a track of its own, unless it is glass */
+.seg.even { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }      /* equal segments, filling the width */
+/* a tab bar: an icon over a label in each segment; the chosen one faint, not solid, in the accent */
+.seg.tabs { --seg-pad: 4px; --press-scale: 1.06; --seg-on: var(--tab-on); --seg-on-shadow: var(--tab-on-shadow);
+  --seg-ink: var(--text); --on-ink: var(--accent-ink); }
+.seg.tabs > button { flex-direction: column; gap: 2px; min-width: 78px; padding: 6px 12px 5px; font-size: 12px; }
+.seg > button { padding: 4px 12px; border: 0; border-radius: var(--seg-radius); color: var(--seg-ink, var(--muted));
+  --btn-bg: transparent; --btn-hover-bg: transparent; --btn-shadow: none; --btn-blur: none; }
+.seg > button:hover:not(:disabled) { color: var(--text); }
+.seg > button.on { color: var(--on-ink, var(--text)); font-weight: 600; }
+.seg > button:is(.on, .under) .svg { color: var(--on-ink, var(--accent)); }
+/* a segment that needs attention (Kit.flag) */
+.seg > button > .dot { position: absolute; top: 5px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--warm);
+  box-shadow: 0 0 0 2px var(--bg); }
+.gliding { position: relative; --lens-zoom: 1.15; }      /* how much larger a segment is under the lens (iOS: 1.2 to 1.35) */
+.gliding > :not(.glide) { position: relative; z-index: 1; }
+.glide { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: var(--seg-radius);
+  background: var(--seg-on); box-shadow: var(--seg-on-shadow);
+  transition: transform .5s cubic-bezier(.3, 1.35, .45, 1), width .5s cubic-bezier(.3, 1.35, .45, 1), opacity .2s,
+              scale .3s var(--spring), background .2s, box-shadow .2s; }
+/* held: the selection lifts off as a lens of clear glass and follows the pointer (glass.js); the
+   drop waits unseen under it, and the segments under the lens look chosen and grow */
+.gliding.dragging { cursor: grabbing; user-select: none; --press-scale: 1; }      /* the lens is the feedback, not the press */
+.gliding.dragging > .glide { visibility: hidden; transition: none; }
+.gliding.dragging > .under { color: var(--on-ink, var(--text)); transform: scale(var(--lens-zoom)); }
+
+/* ---- branches: what belongs to the item above, each joined to it by a line ------------- */
+/* As replies are in a thread: one line comes down from the item above and turns into each branch
+   with a round corner (the corner of a box inside a panel). Made by Kit.branches (kit.js), or
+   written as a ".branches" right after the item, each branch in an element of its own.
+   --branch-at: where the line comes down, from the left (under the round end of the item above);
+   --branch-reach: how far it turns in; --branch-gap: the space between branches. */
+.branches { --branch-at: 14px; --branch-reach: 16px; --branch-gap: 6px;
+  display: flex; flex-direction: column; gap: var(--branch-gap); margin-top: var(--branch-gap);
+  padding-left: calc(var(--branch-at) + var(--branch-reach)); }
+.branches > * { position: relative; display: flex; min-width: 0; }
+.branches > *::before, .branches > :not(:last-child)::after { content: ""; position: absolute; left: calc(-1 * var(--branch-reach));
+  pointer-events: none; border: 0 solid var(--line-strong); }
+/* into this branch: down from the one above, then round the corner */
+.branches > *::before { top: calc(-1 * var(--branch-gap)); width: var(--branch-reach); height: calc(50% + var(--branch-gap));
+  border-width: 0 0 1px 1px; border-bottom-left-radius: var(--radius-in); }
+/* and on down to the end of this one, from where the corner left the line; the next one's line
+   starts there (no stretch is drawn twice: the line is see-through, and would show darker) */
+.branches > :not(:last-child)::after { top: calc(50% - var(--radius-in)); bottom: 0; border-left-width: 1px; }
+
+/* ---- scrolls: a list that scrolls, with soft edges ------------------------------------ */
+/* Where more lies beyond an edge, what is there fades out towards it, so nothing is cut off
+   short; at the very top and the very bottom there is nothing to fade. (Apple's soft scroll edge
+   effect, HIG "Scroll views": content passing under what floats over it blurs and fades out.)
+   For lists and text. Not for what holds glass panels: a mask makes it all their glass can see. */
+@property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes fade-top { to { --fade-top: var(--scroll-fade); } }
+@keyframes fade-bottom { from { --fade-bottom: var(--scroll-fade); } }
+/* The fade is smooth at both of its ends (a smoothstep: .16, .5, .84 at the quarters), so it
+   neither starts nor stops at a visible line. */
+.scrolls { --scroll-fade: 16px; overflow: hidden auto; overscroll-behavior: contain;
+  --scroll-edges: linear-gradient(transparent, rgba(0, 0, 0, .16) calc(var(--fade-top) * .25), rgba(0, 0, 0, .5) calc(var(--fade-top) * .5),
+    rgba(0, 0, 0, .84) calc(var(--fade-top) * .75), #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)), rgba(0, 0, 0, .84) calc(100% - var(--fade-bottom) * .75),
+    rgba(0, 0, 0, .5) calc(100% - var(--fade-bottom) * .5), rgba(0, 0, 0, .16) calc(100% - var(--fade-bottom) * .25), transparent);
+  -webkit-mask: var(--scroll-edges); mask: var(--scroll-edges);
+  animation: fade-top linear both, fade-bottom linear both; animation-timeline: scroll(self), scroll(self);
+  animation-range: 0 var(--scroll-fade), calc(100% - var(--scroll-fade)) 100%; }
+
+/* ---- fields ------------------------------------------------------------------------ */
+.field, select { font: inherit; color: inherit; min-width: 0; padding: 7px 13px; border-radius: var(--radius-control);
+  background: var(--field-bg); border: 1px solid transparent; box-shadow: var(--field-shadow); }
+.field:focus, select:focus { outline: none; background: var(--field-focus); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+/* ---- motion ------------------------------------------------------------------------ */
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breathe { 50% { opacity: .45; } }
+@keyframes blurIn { from { opacity: 0; filter: blur(4px); } }
+/* (a scrolling list's edges follow its position: that is not motion of its own) */
+@media (prefers-reduced-motion: reduce) { *:not(.scrolls), *::before, *::after { animation: none !important; transition: none !important; } }

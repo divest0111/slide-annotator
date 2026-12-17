@@ -1,0 +1,5 @@
+{
+  "name": "簡報精修台",
+  "english": "SlidePolish",
+  "about": "The app's name, in one place (a window's title shows both: name, then english): the Python program, the web page, the desktop app and its build all read it from here. README.md and CLAUDE.md are prose and name it by hand: search them too when renaming."
+}

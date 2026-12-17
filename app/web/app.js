@@ -16,125 +16,107 @@ let focusChange = null;   // index of the change the user clicked, highlighted o
 let showingPrevious = false;
 let seenVersion = null;
 let editingNotes = false;
-let closed = false;       // the user shut the annotator down
 
 const storeKey = () => "annotations:" + server.deck;
 const save = () => localStorage.setItem(storeKey(), JSON.stringify(items));
 const changesNow = () => server.changes || [];
 
-// Line icons (Lucide style, 24×24, stroke). Each one is chosen to mean exactly its label.
-const ICONS = {
-  text: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
-  notes: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>',
-  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
-  fontSize: '<path d="M21 14h-5"/><path d="M16 16v-3.5a2.5 2.5 0 0 1 5 0V16"/><path d="M4.5 13h6"/><path d="m3 16 4.5-9 4.5 9"/>',
-  move: '<path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/>',
-  resize: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
-  pages: '<path d="M15 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7Z"/><path d="M4 7v13a2 2 0 0 0 2 2h10"/>',
-  region: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
-  shape: '<rect x="3" y="3" width="18" height="18" rx="2"/>',
-  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
-  slide: '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
-  reload: '<path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/>',
-  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>',
-  close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-  edit: '<path d="M21.2 6.8a1 1 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z"/>',
-  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
-  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
-  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
-  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
-  send: '<path d="M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-11 11"/>',
-  left: '<path d="m15 18-6-6 6-6"/>',
-  right: '<path d="m9 18 6-6-6-6"/>',
-  pointer: '<path d="M4 4.7a.5.5 0 0 1 .7-.7l16 6.5a.5.5 0 0 1 0 .9l-6.1 1.6a2 2 0 0 0-1.5 1.4l-1.6 6.1a.5.5 0 0 1-.9 0z"/>',
-  flow: '<rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
-  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
-  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>',
-  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-  eye: '<path d="M2.1 12.3a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 19.8 0 1 1 0 0 1 0 .7 10.8 10.8 0 0 1-19.8 0"/><circle cx="12" cy="12" r="3"/>',
-};
+const svg = window.Icons.make;      // icons.js
+// The add-comment shortcut as this system writes it (both work everywhere).
+const ADD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘↩" : "Ctrl + Enter";
+document.getElementById("add").title = ADD_KEY;
 
-function svg(name, size = 16) {
-  const span = document.createElement("span");
-  span.className = "svg";
-  span.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
-    `stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
-  return span;
-}
 
-// <span data-icon="name"></span> in the page becomes the icon.
-for (const node of document.querySelectorAll("[data-icon]")) {
-  node.replaceWith(svg(node.dataset.icon, Number(node.dataset.size) || 16));
-}
-
-// ---- theme ---------------------------------------------------------------
-function drawThemeButton() {
-  const dark = document.documentElement.classList.contains("dark");
+// ---- toolbar: appearance; in the desktop app help and settings, in a browser tab a way to stop --
+// Appearance cycles 跟隨系統 → 淺色 → 深色 (glass.js keeps it, for every window of the desktop app).
+const APPEARANCE = { system: ["app", "跟隨系統"], light: ["sun", "淺色"], dark: ["moon", "深色"] };
+function drawTheme(mode) {
+  const [icon, label] = APPEARANCE[mode];
   const button = document.getElementById("theme");
-  button.replaceChildren(svg(dark ? "sun" : "moon", 17));
-  button.title = dark ? "換成淺色" : "換成深色";
+  button.replaceChildren(svg(icon, 17));
+  button.title = `外觀：${label}（按一下切換）`;
+  button.setAttribute("aria-label", `外觀：${label}`);
 }
 document.getElementById("theme").onclick = () => {
-  const dark = document.documentElement.classList.toggle("dark");
-  localStorage.setItem("theme", dark ? "dark" : "light");
-  drawThemeButton();
+  const modes = window.appearance.modes;
+  window.appearance.set(modes[(modes.indexOf(window.appearance.get()) + 1) % modes.length]);
 };
-drawThemeButton();
+window.appearance.onChange(drawTheme);
+drawTheme(window.appearance.get());
+// help (connect Claude) and settings live in the app's settings window; closing the window quits
+document.getElementById("help").onclick = () => window.desktop.openHelp();
+document.getElementById("settings").onclick = () => window.desktop.openSettings();
 
-// ---- resizable columns ------------------------------------------------------
-// Drag the line between columns to give the slide or the comment panel more room.
+// ---- draggable dividers --------------------------------------------------------
+// Drag a line to give the slide, its notes or the comment panel more room. Each divider sets one
+// length on <main> and remembers it (localStorage.layout); a double-click goes back to the usual.
 (function initResizers() {
   const main = document.querySelector("main");
   const saved = JSON.parse(localStorage.getItem("layout") || "{}");
   const apply = (name, px) => main.style.setProperty(name, px ? `${Math.round(px)}px` : "");
-  apply("--thumbs-w", saved.thumbs);
-  apply("--side-w", saved.side);
-  const MIN_SLIDE = 380;
+  const box = (node) => node.getBoundingClientRect();
+  const thumbs = () => box(document.getElementById("thumbs")).width;
+  const side = () => box(document.querySelector("aside")).width;
+  const stage = () => box(document.getElementById("stage"));
+  const room = () => box(main).width - 32 - 28 - 380;      // padding + handles + the smallest slide
+  // the slide as wide as it gets here with nothing dragged: its column, or what the window's height allows
+  const widest = () => {
+    const dragged = main.style.getPropertyValue("--slide-w");
+    main.style.removeProperty("--slide-w");
+    const width = stage().width;
+    if (dragged) main.style.setProperty("--slide-w", dragged);
+    return width;
+  };
+  // key: its name in localStorage.layout. size: what it is now. gain: how far it grows for each
+  // pixel the pointer moves right (x) or down (y). range: the smallest and the largest it may be.
+  // fills: at its largest the length is dropped again, so it follows the window.
+  const dividers = {
+    resizeLeft: { key: "thumbs", name: "--thumbs-w", axis: "x", size: thumbs, gain: () => 1,
+                  range: () => [70, Math.min(280, room() - side())] },
+    resizeRight: { key: "side", name: "--side-w", axis: "x", size: side, gain: () => -1,
+                   range: () => [260, Math.min(760, room() - thumbs())] },
+    // the line under the slide: up for more of the notes. The slide keeps its shape, so its
+    // width follows its height.
+    resizeNotes: { key: "slide", name: "--slide-w", axis: "y", size: () => stage().width,
+                   gain: () => stage().width / stage().height, fills: true,
+                   range: () => [240, widest()] },
+  };
+  const remember = (key, px) => {
+    const layout = JSON.parse(localStorage.getItem("layout") || "{}");
+    if (px) layout[key] = px; else delete layout[key];
+    localStorage.setItem("layout", JSON.stringify(layout));
+  };
 
-  for (const [id, side] of [["resizeLeft", "thumbs"], ["resizeRight", "side"]]) {
+  for (const [id, { key, name, axis, size, gain, range, fills }] of Object.entries(dividers)) {
     const handle = document.getElementById(id);
+    const at = (event) => (axis === "x" ? event.clientX : event.clientY);
     let start = null;
+    apply(name, saved[key]);
     handle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       handle.setPointerCapture(event.pointerId);
-      start = { x: event.clientX,
-                thumbs: document.getElementById("thumbs").getBoundingClientRect().width,
-                side: document.querySelector("aside").getBoundingClientRect().width,
-                total: main.getBoundingClientRect().width };
+      start = { at: at(event), size: size(), gain: gain(), range: range() };
       handle.classList.add("dragging");
-      document.body.classList.add("resizing");
+      document.body.classList.add("resizing", axis);
     });
     handle.addEventListener("pointermove", (event) => {
       if (!start) return;
-      const dx = event.clientX - start.x;
-      const room = start.total - 32 - 28 - MIN_SLIDE;     // padding + handles + smallest slide
-      if (side === "thumbs") {
-        const w = Math.min(Math.max(start.thumbs + dx, 70), Math.min(280, room - start.side));
-        apply("--thumbs-w", w);
-      } else {
-        const w = Math.min(Math.max(start.side - dx, 260), Math.min(760, room - start.thumbs));
-        apply("--side-w", w);
-      }
+      const [least, most] = start.range;
+      const px = Math.min(Math.max(start.size + (at(event) - start.at) * start.gain, least), most);
+      apply(name, fills && px >= most ? null : px);
     });
     const end = () => {
       if (!start) return;
       start = null;
       handle.classList.remove("dragging");
-      document.body.classList.remove("resizing");
-      localStorage.setItem("layout", JSON.stringify({
-        thumbs: parseFloat(main.style.getPropertyValue("--thumbs-w")) || undefined,
-        side: parseFloat(main.style.getPropertyValue("--side-w")) || undefined,
-      }));
+      document.body.classList.remove("resizing", axis);
+      remember(key, parseFloat(main.style.getPropertyValue(name)));
     };
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);
     handle.addEventListener("dblclick", () => {
-      apply(side === "thumbs" ? "--thumbs-w" : "--side-w", null);
-      const layout = JSON.parse(localStorage.getItem("layout") || "{}");
-      delete layout[side];
-      localStorage.setItem("layout", JSON.stringify(layout));
+      apply(name, null);
+      remember(key, null);
     });
   }
 })();
@@ -158,7 +140,8 @@ async function post(url, body) {
     body: body instanceof Blob ? body : JSON.stringify(body || {}),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || response.statusText);
+  // settings: the settings pane where this is put right, when the program knows (fail offers it)
+  if (!response.ok) throw Object.assign(new Error(data.error || response.statusText), { settings: data.settings });
   return data;
 }
 
@@ -182,25 +165,31 @@ function toast(text, error = false, ms = 2600, action = null) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => box.classList.remove("show"), ms);
 }
+// Something did not work: say so. When it is put right in the settings, a button goes there.
+function fail(error) {
+  const fix = error.settings && window.desktop?.openSettings;
+  toast(error.message, true, fix ? 10000 : 5000, fix ? ["打開設定", () => window.desktop.openSettings(error.settings)] : null);
+}
 
 // ---- server state -----------------------------------------------------
 async function poll() {
   try {
     const next = await (await fetch("/api/state")).json();
-    if (closed) return;
     const deckChanged = next.deck !== server.deck;
     server = next;
     updateHeader();
-    if (!server.deck) return askForDeckWhenEmpty();
+    showStart(!server.deck);
+    if (!server.deck) return;
     if (deckChanged) {
       items = JSON.parse(localStorage.getItem(storeKey()) || "[]");
       editingIndex = null;
       current = 1;
       seenVersion = null;
+      notesSaver.flush();      // notes a restart left unsaved go out now that the deck is known
     }
     // Claude saved an outline for this deck: refresh the part picker.
     if (mode === "global" && structure && structureVersion !== structureKey()) loadStructure();
-    if (server.version !== seenVersion) {
+    if (server.version !== seenVersion && !notesSaver.sending) {
       const isUpdate = seenVersion !== null;
       seenVersion = server.version;
       const changes = changesNow();
@@ -215,9 +204,9 @@ async function poll() {
       renderList();
     }
   } catch (error) {
-    if (!closed) setStatus("warn", "和程式的連線中斷");
+    setStatus("warn", "和程式的連線中斷");
   } finally {
-    if (!closed) setTimeout(poll, 1500);
+    setTimeout(poll, 1500);
   }
 }
 
@@ -233,23 +222,96 @@ function setStatus(kind, text) {
 }
 
 function updateHeader() {
-  $("deckName").textContent = server.deck || "還沒開啟簡報";
-  if (server.stale) setStatus("warn", "檔案在外部被改過，按這裡重新讀取");
+  // The presentation's own name; the working file's full name is on hover. Click it to rename.
+  if (!$("deckName").hidden) {
+    $("deckName").textContent = server.name || "";
+    $("deckName").title = server.deck ? `${server.deck}（按一下改名）` : "";
+    $("deckName").disabled = !server.name;
+  }
+  // The window carries the app's name too, after the presentation's (the user's choice; DESIGN.md §12).
+  document.title = server.name ? `${server.name} — ${server.appTitle}` : server.appTitle;      // the name: app/brand.json
+  // The file changed outside the annotator: say so, and light up the one button that fixes it.
+  if (server.stale) setStatus("warn", "簡報在別處改過");
   else if (server.pending) setStatus("wait", server.listening ? "送出中…" : "已送出，到聊天室打「改」");
   else if (server.inProgress) setStatus("busy", "Claude 修改中");
   else if (server.listening) setStatus("live", "Claude 在線");
   else setStatus("", "Claude 未連線");
+  $("reload").classList.toggle("attention", Boolean(server.stale));
 
+  // 說話 is always there, so people know speech exists. When it cannot record yet it looks quiet,
+  // says why on hover, and a click leads to where it is fixed (not disabled: a disabled button
+  // shows no tooltip and does nothing). A recording in progress can always be stopped.
   const voice = server.features ? server.features.voice : "off";
-  $("mic").hidden = voice === "off";
-  if (voice === "loading") $("micMsg").textContent = "語音模型載入中…";
-  else if (voice === "error") $("micMsg").textContent = "語音模型載入失敗，請看 Claude 的伺服器紀錄。";
-  else if ($("micMsg").textContent.startsWith("語音模型")) $("micMsg").textContent = "";
-  $("comment").title = voice === "off" ? "要用講的可以按 Win + H" : "";
+  const unavailable = voice !== "ready" && recordingSlide === null;
+  $("mic").hidden = false;
+  // Still a working button (it opens settings), so not aria-disabled: assistive tools say the reason.
+  $("mic").classList.toggle("unavailable", unavailable);
+  $("mic").title = unavailable ? MIC_UNAVAILABLE[voice] || MIC_UNAVAILABLE.off : "說話（Ctrl + M）";
+  $("mic").setAttribute("aria-description", unavailable ? $("mic").title : "");
+  if (recordingSlide === null && voice === "ready" && $("micMsg").textContent.startsWith("語音")) $("micMsg").textContent = "";
+  const dictation = server.platform === "darwin" ? "按兩下 Fn（🌐）鍵開啟聽寫" : "按 Win + H";
+  $("comment").title = voice === "off" ? `要用講的可以${dictation}`
+    : voice === "offline" ? `連不上語音伺服器，連上後「說話」按鈕會自己出現。現在要用講的可以${dictation}` : "";
 }
-$("status").onclick = () => { if (server.stale) $("reload").click(); };
+// Rename, as on a Mac: click the document's title, type, Return to keep, Esc to leave it.
+$("deckName").onclick = () => {
+  const label = $("deckName");
+  const field = el("input", "titleField");
+  field.value = server.name;
+  field.setAttribute("aria-label", "簡報名稱");
+  field.spellcheck = false;
+  label.hidden = true;
+  label.after(field);
+  field.focus();
+  field.select();
+  let settled = false;
+  const settle = async (keep) => {
+    if (settled) return;
+    settled = true;
+    const name = field.value.trim();
+    field.remove();
+    label.hidden = false;
+    if (!keep || !name || name === server.name) return;
+    label.textContent = name;
+    try {
+      await notesSaver.saveAll();      // the notes in line carry the old file name
+      const before = storeKey();
+      const result = await post("/api/rename", { name });
+      // The same presentation under a new name: its unsent comments move along, and the page keeps its place.
+      server = { ...server, deck: result.deck, name: result.name };
+      const stored = localStorage.getItem(before);
+      if (stored !== null) {
+        localStorage.setItem(storeKey(), stored);
+        localStorage.removeItem(before);
+      }
+      toast(`已改名為「${result.name}」`);
+    } catch (error) {
+      label.textContent = server.name;
+      fail(error);
+    }
+  };
+  field.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); settle(true); }
+    else if (event.key === "Escape") { event.preventDefault(); settle(false); }
+  };
+  field.onblur = () => settle(true);
+};
+
+$("status").onclick = () => {
+  if (server.stale) $("reload").click();
+  else window.desktop?.openHelp?.();     // in the desktop app: how to connect Claude
+};
 
 // ---- slides -------------------------------------------------------------
+// A slide image that fails to load (the server busy, PowerPoint still writing it) is asked for
+// again a few times instead of staying a broken image.
+function loadImage(img, url, tries = 3) {
+  img.onerror = () => {
+    if (tries-- <= 0) return;
+    setTimeout(() => { img.src = `${url}&retry=${Date.now()}`; }, 600);
+  };
+  img.src = url;
+}
 function buildThumbs() {
   const box = $("thumbs");
   box.replaceChildren();
@@ -259,7 +321,7 @@ function buildThumbs() {
     const img = el("img");
     img.loading = "lazy";
     img.style.aspectRatio = `${server.width} / ${server.height}`;   // keeps its size before it loads
-    img.src = `/img/${n}?v=${server.version}`;
+    loadImage(img, `/img/${n}?v=${server.version}`);
     img.alt = `第 ${n} 頁`;
     button.append(img, el("span", "", String(n)));
     button.onclick = () => showSlide(n);
@@ -315,18 +377,18 @@ function updateBadges() {
 }
 
 async function showSlide(n) {
+  finishNotes();
   const target = Math.min(Math.max(n, 1), server.count);
   const direction = Math.sign(target - current);
   current = target;
   const response = await fetch(`/api/slide/${current}`);
   if (!response.ok) return;
   slide = await response.json();
+  slide.notes = notesSaver.get(current)?.text ?? slide.notes;     // typed here a moment ago, still on its way
   selection = null;
-  showingPrevious = false;
-  editingNotes = false;
+  $("notesSaved").textContent = "";
   $("showPrev").hidden = !slide.hasPrev;
-  $("showPrev").classList.remove("before");
-  $("prevBadge").hidden = true;
+  markVersion(false);
   $("revert").hidden = !server.canRevert;
   $("slideNo").replaceChildren(el("b", "", String(current)), document.createTextNode(` / ${server.count}`));
   setSlideImage(`/img/${current}?v=${server.version}`, direction);
@@ -356,6 +418,8 @@ function setSlideImage(src) {
     img.after(ghost);
   }
   img.onload = () => {
+    // the picture's shape, for style.css to keep the slide no taller than the window allows
+    $("stage").style.setProperty("--slide-ratio", (img.naturalWidth / img.naturalHeight).toFixed(4));
     if (!ghost) return;
     requestAnimationFrame(() => ghost.classList.add("out"));
     ghost.addEventListener("transitionend", () => ghost.remove(), { once: true });
@@ -363,6 +427,17 @@ function setSlideImage(src) {
   };
   img.src = src;
 }
+
+// 改N sits beside its frame, on the blank part of the line, so it covers no words. Where the slide
+// ends before there is room for it, it goes in the frame's corner instead (.inside).
+function seatLabels() {
+  const labels = [...$("overlay").querySelectorAll(".changed span")];
+  labels.forEach((label) => label.classList.remove("inside"));
+  const edge = $("stage").getBoundingClientRect().right;
+  const tight = labels.filter((label) => label.getBoundingClientRect().right > edge);
+  tight.forEach((label) => label.classList.add("inside"));
+}
+new ResizeObserver(seatLabels).observe($("stage"));
 
 function place(node, box) {
   const [x, y, w, h] = box;
@@ -419,6 +494,7 @@ function drawOverlay() {
       node.append(el("span", "", "改" + numbers.join(",")));
       overlay.append(node);
     }
+    seatLabels();
   }
   items.forEach((item, index) => {
     if (item.slide !== current || !item.box) return;
@@ -495,7 +571,8 @@ function splitSentences(text) {
 function drawNotes() {
   const box = $("notes");
   box.hidden = editingNotes;
-  $("notesEditor").hidden = !editingNotes;
+  $("notesText").hidden = !editingNotes;
+  $("editNotes").replaceChildren(svg(editingNotes ? "check" : "edit", 14), editingNotes ? "完成" : "直接修改");
   box.replaceChildren();
   const text = slide.notes || "";
   if (!text.trim()) {
@@ -566,26 +643,109 @@ function pickWords() {
 $("notes").addEventListener("mouseup", pickWords);
 $("notes").addEventListener("touchend", () => setTimeout(pickWords, 350));
 
-$("editNotes").onclick = () => {
-  editingNotes = true;
-  $("notesText").value = slide.notes || "";
-  drawNotes();
-  $("notesText").focus();
-};
-$("cancelNotes").onclick = () => {
-  editingNotes = false;
-  drawNotes();
-};
-$("saveNotes").onclick = async () => {
-  try {
-    await post("/api/edit", { ops: [{ op: "set_notes", slide: current, text: $("notesText").value }] });
-    editingNotes = false;
-    drawNotes();
-    toast("講稿已儲存");
-  } catch (error) {
-    toast(error.message, true, 5000);
+// ---- typing straight into the notes: saved as you type -------------------------
+// Saves each key's newest value a moment after the last change, and at once on flush(). One save
+// at a time; what changed meanwhile goes out next, and a save that failed is tried again, so
+// nothing typed is dropped. get(key): the value still on its way; sending: a save is running.
+// saveAll(): everything typed so far is saved now, or it throws why not (the retries go on). Call
+// it before anything that would leave what is typed behind: another deck, a rename, a revert.
+// failure: what a message about a failed save says first; error.reason is then the why alone.
+// keep: a sessionStorage key. What is not saved yet waits there too, so it is still in line when the
+// page loads again (the program restarts for new settings); flush() then sends it out.
+function autosaver(save, { wait = 2000, retry = 8000, failure = "", keep = "", saved, failed } = {}) {
+  const unsaved = new Map(keep ? JSON.parse(sessionStorage.getItem(keep) || "[]") : []);
+  const remember = () => {
+    if (!keep) return;
+    if (unsaved.size) sessionStorage.setItem(keep, JSON.stringify([...unsaved]));
+    else sessionStorage.removeItem(keep);
+  };
+  let timer = null, last = Promise.resolve(), sending = 0, problem = null;
+  const why = (error) => {
+    const reason = error?.message || "請稍候再試。";
+    return Object.assign(new Error(failure + reason), { reason, settings: error?.settings });
+  };
+  const soon = (ms) => { clearTimeout(timer); timer = setTimeout(flush, ms); };
+  function flush() {
+    clearTimeout(timer);
+    for (const [key, value] of unsaved) {
+      last = last.then(async () => {
+        if (unsaved.get(key) !== value) return;       // saved already, or newer words are in line
+        sending += 1;
+        try {
+          await save(key, value);
+          if (unsaved.get(key) === value) unsaved.delete(key);
+          remember();
+          problem = null;
+          saved?.(key);
+        } catch (error) {
+          if (!problem) failed?.(why(error));      // said once; the retries go on quietly
+          problem = error;
+          soon(retry);
+        } finally {
+          sending -= 1;
+        }
+      });
+    }
+    return last;
   }
+  return {
+    later(key, value) { unsaved.set(key, value); remember(); soon(wait); },
+    flush,
+    async saveAll() {
+      await flush();
+      if (unsaved.size) throw why(problem);
+    },
+    get: (key) => unsaved.get(key),
+    get sending() { return sending > 0; },
+    get busy() { return unsaved.size > 0; },
+  };
+}
+
+const notesSaver = autosaver(async (n, { deck, text }) => {
+  if (deck !== server.deck) return;      // another presentation is open now: not this one's notes
+  const { version } = await post("/api/edit", { ops: [{ op: "set_notes", slide: n, text }] });
+  if (version === seenVersion + 1) seenVersion = version;     // our own save: nothing to show again
+  $("revert").hidden = false;
+}, {
+  failure: "無法儲存講稿。",      // then why, as macOS says it: 無法儲存文件「…」。
+  keep: "unsavedNotes",
+  saved: () => { if (!notesSaver.busy) $("notesSaved").textContent = "已儲存"; },
+  failed: (error) => {
+    $("notesSaved").textContent = "還沒儲存";
+    fail(error);
+  },
+});
+// The desktop app asks this before the program behind the page stops: "" when everything is saved,
+// otherwise why not (before quitting it then lets the user choose; a restart takes it along).
+window.saveNow = () => notesSaver.saveAll().then(() => "", (error) => error.reason);
+
+$("notesText").oninput = () => {
+  notesSaver.later(current, { deck: server.deck, text: $("notesText").value });
+  $("notesSaved").textContent = "儲存中…";
 };
+// Leaving the editor (完成, another slide, 送出): what was typed is saved, never dropped.
+function finishNotes() {
+  if (!editingNotes) return;
+  editingNotes = false;
+  slide.notes = $("notesText").value;
+  notesSaver.flush();
+}
+$("editNotes").onclick = () => {
+  if (editingNotes) {
+    finishNotes();
+  } else {
+    editingNotes = true;
+    $("notesText").value = slide.notes || "";
+  }
+  drawNotes();
+  if (editingNotes) $("notesText").focus();
+};
+$("notesText").addEventListener("keydown", (event) => {
+  const done = event.key === "Escape" || ((event.metaKey || event.ctrlKey) && event.key === "Enter");
+  if (!done || event.isComposing) return;
+  event.preventDefault();
+  $("editNotes").click();
+});
 
 // ---- what Claude changed ----------------------------------------------------
 const KINDS = {
@@ -859,7 +1019,9 @@ function renderList(flashLast = false) {
     kind.append(svg(targetIcon(item), 12), document.createTextNode(targetName(item)));
     if (item.target === "deck") {
       li.classList.add("globalItem");
-      meta.append(kind, el("span", "chip page", rangeName(item)));
+      const range = el("span", "chip page", rangeName(item));
+      range.title = range.textContent;
+      meta.append(kind, range);
     } else {
       meta.append(el("span", "chip page", `第 ${item.slide} 頁`), kind);
     }
@@ -977,6 +1139,11 @@ $("send").onclick = async () => {
   }
   if (!items.length) return;
   try {
+    await notesSaver.saveAll();      // Claude reads the file: what was typed is in it first
+  } catch (error) {
+    return fail(error);
+  }
+  try {
     const result = await post("/api/submit", { annotations: items });
     const n = items.length;
     items = [];
@@ -985,7 +1152,7 @@ $("send").onclick = async () => {
     refreshItems();
     toast(result.listening ? `已送出 ${n} 則意見，Claude 開始處理` : `已送出 ${n} 則。請到聊天室打「改」`, false, 4000);
   } catch (error) {
-    toast("送出失敗：" + error.message, true, 5000);
+    toast(`無法送出意見。${error.message}`, true, 5000);
   }
 };
 
@@ -1004,13 +1171,10 @@ function drawTags() {
 function setMode(next) {
   mode = next;
   const global = mode === "global";
-  $("modeDetail").classList.toggle("on", !global);
-  $("modeGlobal").classList.toggle("on", global);
+  Kit.choose($("mode"), mode);
   $("composer").classList.toggle("global", global);
   $("scopes").hidden = !global;
-  $("comment").placeholder = global
-    ? "想達成什麼目的？例如：每個知識點之間用 flow chart 串起來，讓老師看得出脈絡（Ctrl + Enter 加入）"
-    : "寫下意見…（Ctrl + Enter 加入）";
+  drawPlaceholder();
   $("comment").rows = global ? 4 : 3;
   if (global) loadStructure();
   selection = null;
@@ -1019,6 +1183,13 @@ function setMode(next) {
   if (slide) drawOverlay();
   $("comment").focus({ preventScroll: true });
 }
+function drawPlaceholder() {
+  $("comment").placeholder = mode === "global"
+    ? `想達成什麼目的？例如：每個知識點之間用 flow chart 串起來（${ADD_KEY} 加入）`
+    : `寫下意見…（${ADD_KEY} 加入）`;
+}
+drawPlaceholder();
+
 // Picking a place on the slide means a detailed comment, so switch back to 精修.
 function keepDetail() {
   if (mode !== "global" || !selection) return;
@@ -1026,8 +1197,7 @@ function keepDetail() {
   setMode("detail");
   selection = picked;
 }
-$("modeDetail").onclick = () => setMode("detail");
-$("modeGlobal").onclick = () => setMode("global");
+$("mode").addEventListener("choose", (event) => setMode(event.detail.value));
 drawTags();
 
 // ---- picking parts of the deck for 整體方向 ----------------------------------
@@ -1098,7 +1268,7 @@ function drawScopes() {
         drawScopes();
         toast(result.listening ? "已請 Claude 整理章節" : "已送出。請到聊天室打「改」", false, 4000);
       } catch (error) {
-        toast(error.message, true, 5000);
+        fail(error);
       }
     };
     ask.append(button);
@@ -1110,11 +1280,9 @@ function drawScopes() {
                            (part.children || []).map((c) => c.name).join("、"));
     head.classList.add("part");
     group.append(head);
-    const subs = el("div", "scopeSubs");
-    (part.children || []).forEach((sec, j) => {
-      subs.append(scopeChip(sec.name, `${i}.${j}`, sec.range, (sec.children || []).map((t) => t.name).join("、")));
-    });
-    if (subs.children.length) group.append(subs);
+    const sections = (part.children || []).map((sec, j) =>
+      scopeChip(sec.name, `${i}.${j}`, sec.range, (sec.children || []).map((t) => t.name).join("、")));
+    if (sections.length) group.append(Kit.branches(sections));
     box.append(group);
   });
 }
@@ -1140,8 +1308,26 @@ function showRecording(on) {
   setLabel($("mic"), on ? "stop" : "mic", on ? "說完了" : "說話");
 }
 
+// Why 說話 cannot record yet; a click goes to settings › 語音 (desktop app) or explains (browser).
+const MIC_UNAVAILABLE = {
+  off: "還沒設定語音：按一下去設定",
+  offline: "連不上語音伺服器：按一下看設定",
+  error: "語音模型沒有載入：按一下看設定",
+  loading: "語音模型載入中…",
+};
+
 async function toggleMic() {
-  if (micBusy || (recordingSlide === null && server.features.voice !== "ready")) return;
+  const voice = server.features ? server.features.voice : "off";
+  if (recordingSlide === null && voice !== "ready") {
+    if (voice === "loading") $("micMsg").textContent = "語音模型載入中，請稍候…";
+    else if (window.desktop?.openSettings) window.desktop.openSettings("voice");
+    else {
+      const dictation = server.platform === "darwin" ? "按兩下 Fn（🌐）鍵開啟聽寫" : "按 Win + H";
+      $("micMsg").textContent = `語音還沒設定好。要用講的可以${dictation}`;
+    }
+    return;
+  }
+  if (micBusy) return;
   micBusy = true;
   try {
     if (recordingSlide === null) {
@@ -1162,18 +1348,32 @@ async function toggleMic() {
         $("micMsg").textContent = "";
         toast(`辨識完成（${result.seconds} 秒）`);
       } else {
-        $("micMsg").textContent = "沒有聽到聲音。請確認 Windows 的預設麥克風。";
+        $("micMsg").textContent = server.platform === "darwin"
+          ? `沒有聽到聲音。請確認「系統設定 > 隱私權與安全性 > 麥克風」允許了執行${server.appName}的程式（App 或終端機），以及「聲音 > 輸入」選對了麥克風。`
+          : "沒有聽到聲音。請確認 Windows 的預設麥克風。";
       }
     }
   } catch (error) {
     recordingSlide = null;
     showRecording(false);
-    $("micMsg").textContent = "錄音失敗：" + error.message;
+    $("micMsg").textContent = `無法錄音。${error.message}`;
   } finally {
     micBusy = false;
   }
 }
 $("mic").onclick = toggleMic;
+
+// Tell the program the user is here. With a shared speech server this keeps the model loaded
+// while the page is in use, and loads it again after the server unloaded it for being idle.
+let lastWake = 0;
+function wakeVoice() {
+  const voice = server.features ? server.features.voice : "off";
+  if ((voice !== "ready" && voice !== "error") || Date.now() - lastWake < 60000) return;
+  lastWake = Date.now();
+  post("/api/voice/wake").catch(() => {});
+}
+document.addEventListener("pointerdown", wakeVoice, true);
+document.addEventListener("keydown", wakeVoice, true);
 
 // Closing or reloading the page releases the microphone.
 window.addEventListener("pagehide", () => {
@@ -1185,151 +1385,174 @@ window.addEventListener("pagehide", () => {
 // ---- toolbar and keys ---------------------------------------------------
 $("prevSlide").onclick = () => showSlide(current - 1);
 $("nextSlide").onclick = () => showSlide(current + 1);
-$("showPrev").onclick = () => {
-  showingPrevious = !showingPrevious;
-  $("showPrev").classList.toggle("before", showingPrevious);
-  $("prevBadge").hidden = !showingPrevious;
-  setSlideImage(`/${showingPrevious ? "prev" : "img"}/${current}?v=${server.version}`);
+// 修改前／修改後: which version of the slide is shown
+function markVersion(previous) {
+  showingPrevious = previous;
+  Kit.choose($("showPrev"), previous ? "before" : "after");
+  $("prevBadge").hidden = !previous;
+}
+function showVersion(previous) {
+  if (previous === showingPrevious) return;
+  markVersion(previous);
+  setSlideImage(`/${previous ? "prev" : "img"}/${current}?v=${server.version}`);
   drawOverlay();
-};
+}
+$("showPrev").addEventListener("choose", (event) => showVersion(event.detail.value === "before"));
+// A question before something hard to undo: the desktop app asks natively (a verb on the button);
+// in a browser tab, the browser's own box.
+async function ask({ message, detail, ok }) {
+  if (window.desktop?.confirm) return window.desktop.confirm({ message, detail, ok });
+  return confirm(detail ? `${message}\n${detail}` : message);
+}
+
 $("revert").onclick = async () => {
-  if (!confirm("退回上一版？最近一次的修改會被還原。")) return;
+  try {
+    await notesSaver.saveAll();      // what is typed goes in first, so the revert is not undone after
+  } catch (error) {
+    return fail(error);
+  }
+  if (!await ask({ message: "退回上一版？", detail: "這一輪的修改會全部還原。", ok: "退回" })) return;
   try {
     await post("/api/revert");
   } catch (error) {
-    toast(error.message, true, 5000);
+    fail(error);
   }
 };
-$("reload").onclick = async () => {
+// 重新讀取: the toolbar's button, and 檔案 › 重新讀取 in the desktop app's menu bar (window.reloadDeck).
+async function reloadDeck() {
+  if (!server.deck) return;
   setStatus("busy", "重新讀取中…");
   try {
     await post("/api/reload");
   } catch (error) {
-    toast(error.message, true, 5000);
+    fail(error);
   }
-};
-
-// Two clicks, so it is not closed by accident.
-let confirmClose = null;
-$("shutdown").onclick = async () => {
-  const button = $("shutdown");
-  if (!confirmClose) {
-    setLabel(button, "power", "再按一次關閉");
-    button.classList.add("danger", "armed");
-    confirmClose = setTimeout(() => {
-      confirmClose = null;
-      setLabel(button, "power", "關閉");
-      button.classList.remove("danger", "armed");
-    }, 4000);
-    return;
-  }
-  clearTimeout(confirmClose);
-  try {
-    await post("/api/shutdown");
-  } catch (error) {
-    toast(error.message, true, 5000);
-    return;
-  }
-  closed = true;
-  document.body.replaceChildren(
-    el("p", "goodbye", "標註台已關閉，這個分頁可以關掉了。要再用的時候，跟 Claude 說「打開標註台」。"));
-};
+}
+$("reload").onclick = reloadDeck;
 
 document.addEventListener("keydown", (event) => {
-  if (closed) return;
-  if (event.ctrlKey && event.key.toLowerCase() === "m" && !$("mic").hidden) {
+  if (!server.deck) return;      // the start page: only the open panel, which the keyboard reaches as usual
+  if (event.ctrlKey && event.key.toLowerCase() === "m") {
     event.preventDefault();
     toggleMic();
   } else if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.isComposing) {
-    if (event.target.id === "notesText") return;
+    if (event.target.id === "notesText") return;      // there it means 完成
     event.preventDefault();
     addComment();
     $("comment").focus({ preventScroll: true });
-  } else if (event.target.tagName !== "TEXTAREA" && slide) {
-    if (event.key === "ArrowLeft") showSlide(current - 1);
-    if (event.key === "ArrowRight") showSlide(current + 1);
+  } else if (!["TEXTAREA", "INPUT"].includes(event.target.tagName) && !openDialog.open && slide) {
+    // ← → and ↑ ↓ change the slide (↑ ↓ no longer scroll the slide list; it follows the slide)
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (step && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      const next = Math.min(Math.max(current + step, 1), server.count);
+      // keyboard focus follows the slide, so the frame is only ever on the current one
+      if (document.activeElement?.classList.contains("thumb")) {
+        $("thumbs").querySelector(`[data-n="${next}"]`)?.focus({ preventScroll: true });
+      }
+      showSlide(next);
+    }
   }
 });
 
 // ---- open a deck ----------------------------------------------------------
 const openDialog = $("openDialog");
+const DAY = 24 * 60 * 60 * 1000;      // milliseconds
 
+// When a presentation was last used (seconds since 1970), said as shortly as it can be: by the
+// clock for today and yesterday, by the date before that.
+function when(seconds) {
+  const then = new Date(seconds * 1000);
+  const now = new Date();
+  const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const daysAgo = Math.round((midnight(now) - midnight(then)) / DAY);
+  const clock = then.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (daysAgo === 0) return `今天 ${clock}`;
+  if (daysAgo === 1) return `昨天 ${clock}`;
+  const sameYear = then.getFullYear() === now.getFullYear();
+  return then.toLocaleDateString("zh-TW", { year: sameYear ? undefined : "numeric", month: "numeric", day: "numeric" });
+}
+
+// The presentations opened before, newest first: a click opens one.
 async function showRecent() {
   try {
     const { decks } = await (await fetch("/api/recent")).json();
-    const list = $("recentList");
-    list.replaceChildren();
-    for (const deck of decks) {
-      const item = el("li");
+    $("recentList").replaceChildren(...decks.map((deck) => {
+      const folder = deck.path.split(/[\\/]/).slice(-2, -1)[0] || "";
       const button = el("button", "recentItem");
       button.type = "button";
-      button.append(el("strong", "", deck.name), el("span", "", deck.path));
-      button.onclick = () => { $("openPath").value = deck.path; $("openForm").requestSubmit(); };
+      button.title = deck.path;
+      button.append(svg("slide"), el("strong", "", deck.name), el("small", "", folder), el("time", "", when(deck.used)));
+      button.onclick = () => choose(() => deck.path);
+      const item = el("li");
       item.append(button);
-      list.append(item);
-    }
-    $("recentBox").hidden = decks.length === 0;
+      return item;
+    }));
+    $("recentNone").hidden = decks.length > 0;
   } catch (error) {
-    $("recentBox").hidden = true;
+    $("recentList").replaceChildren();
+    $("recentNone").hidden = false;
   }
 }
 
+function say(text, error = false) {
+  $("openMsg").textContent = text;
+  $("openMsg").classList.toggle("error", error);
+}
+
 function openDeckDialog() {
-  $("openMsg").textContent = "";
-  $("openMsg").classList.remove("error");
-  if (!openDialog.open) openDialog.showModal();
+  say("");
+  $("startName").textContent = server.appName || "";
+  // the system's own file window, by its own name on each system
+  setLabel($("browse"), "folder", server.platform === "win32" ? "從檔案總管選擇…" : "從 Finder 選擇…");
+  // over the presentation that is open; with none open it is the page itself (showStart)
+  if (!openDialog.open) {
+    server.deck ? openDialog.showModal() : openDialog.show();
+    openDialog.focus();     // the panel, not its first button: no focus ring on a button nobody chose
+  }
   showRecent();
-  $("openPath").focus();
 }
 $("openDeck").onclick = openDeckDialog;
 $("openClose").onclick = () => openDialog.close();
 
-$("browse").onclick = async () => {
-  const button = $("browse");
-  button.disabled = true;
-  $("openMsg").textContent = "請在跳出的視窗選擇簡報…";
-  try {
-    const { path } = await post("/api/pick");
-    if (path) $("openPath").value = path;
-    $("openMsg").textContent = "";
-  } catch (error) {
-    $("openMsg").textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
+// Opens the presentation `where` resolves to (null: none chosen), one at a time. The panel says what
+// is going on: `asking` while the user picks one, then that rendering it takes a while.
+function choose(where, asking = "") {
+  return Kit.busy($("browse"), async () => {
+    say(asking);
+    try {
+      const path = await where();
+      if (!path) return say("");
+      await notesSaver.saveAll();      // this presentation's notes first, or it stays open
+      say("正在用 PowerPoint 轉成圖片，簡報越長越久，請稍候…");
+      const result = await post("/api/open", { path });
+      await poll();
+      openDialog.close();
+      toast(`已開啟 ${server.name || result.deck}`);      // the presentation's name, as the toolbar shows it
+    } catch (error) {
+      say(error.message, true);
+    }
+  });
+}
+$("browse").onclick = () => choose(async () => (await post("/api/pick")).path, "在跳出的視窗選一份簡報…");
+
+// For the desktop app (File > Open, a file dropped on the window or the Dock icon).
+window.openDeckPath = (path) => {
+  openDeckDialog();
+  choose(() => path);
 };
 
-$("openForm").onsubmit = async (event) => {
-  event.preventDefault();
-  const path = $("openPath").value.trim().replace(/^"|"$/g, "");
-  if (!path) {
-    $("openMsg").textContent = "請先選擇或貼上 pptx 路徑。";
-    return;
+// With no presentation open, as every time the app is opened, the window is the open panel alone
+// (style.css: body.start). It goes once one is open, whoever opened it (here, or a Claude chat).
+let deckShown = null;      // what the desktop app's menu was last told
+function showStart(empty) {
+  if (deckShown !== !empty) {
+    deckShown = !empty;
+    window.desktop?.deckOpen?.(deckShown);
   }
-  const go = $("openGo");
-  go.disabled = true;
-  $("openMsg").classList.remove("error");
-  $("openMsg").textContent = "正在用 PowerPoint 轉成圖片，簡報越長越久，請稍候…";
-  try {
-    const result = await post("/api/open", { path });
-    openDialog.close();
-    toast(`已開啟 ${result.deck}`);
-    await poll();
-  } catch (error) {
-    $("openMsg").classList.add("error");
-    $("openMsg").textContent = error.message;
-  } finally {
-    go.disabled = false;
-  }
-};
-
-// With no deck open the page is empty, so ask for one right away (once).
-let askedForDeck = false;
-const askForDeckWhenEmpty = () => {
-  if (!askedForDeck && server && !server.deck && !closed) {
-    askedForDeck = true;
-    openDeckDialog();
-  }
-};
+  document.body.classList.toggle("start", empty);
+  if (empty && !openDialog.open) openDeckDialog();
+  if (!empty && openDialog.open && !openDialog.matches(":modal")) openDialog.close();
+}
 
 poll();

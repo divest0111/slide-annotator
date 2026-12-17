@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:">
+  <title>設定</title>
+  <!-- the annotator's own design system (copied from app/web by scripts/ui.mjs) -->
+  <link rel="stylesheet" href="ui/base.css">
+  <link rel="stylesheet" href="ui/glass.css">
+  <link rel="stylesheet" href="pages.css">
+  <script src="ui/glass.js"></script>
+</head>
+<body>
+  <!-- Settings (a window of its own, ⌘,): a toolbar of panes, the chosen pane below.
+       First run (?mode=welcome, in the main window): the same parts as steps, with 上一步／下一步. -->
+  <nav id="panes" class="panes" hidden></nav>
+  <main class="page">
+    <header id="welcome" class="welcome-head" hidden>
+      <span class="app-mark"><span data-icon="slide" data-size="22"></span></span>
+      <div><h1 id="welcomeTitle"></h1><p id="welcomeLine" class="muted"></p></div>
+    </header>
+    <div id="stepsBar" class="steps-bar" hidden></div>
+    <div id="pane"></div>
+    <footer id="footer" hidden>
+      <p id="footMsg" class="msg bad"></p>
+      <button id="back">上一步</button>
+      <button id="next" class="primary">下一步</button>
+    </footer>
+  </main>
+  <script src="ui/icons.js"></script>
+  <script src="ui/kit.js"></script>
+  <script src="setup.js"></script>
+</body>
+</html>

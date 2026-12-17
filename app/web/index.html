@@ -1,42 +1,53 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="system">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>簡報標註台</title>
-  <script>if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark");</script>
+  <!-- only the app's own files; images may also be drawn ones (data:, blob:) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'">
+  <title></title>
+  <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="glass.css">
+  <script src="glass.js"></script>
 </head>
 <body>
   <header>
     <div class="brand">
       <span class="logo" aria-hidden="true"><span data-icon="slide" data-size="15"></span></span>
-      <strong id="deckName">簡報標註台</strong>
+      <button id="deckName" class="title" disabled></button>
     </div>
     <span id="status" class="pill" role="status"><i></i><span id="statusText"></span></span>
     <div class="headActions">
-      <button id="theme" class="icon" title="切換淺色／深色"></button>
-      <button id="openDeck" class="ghost" title="選一份 pptx 開始標註"><span data-icon="folder"></span>開啟簡報</button>
-      <button id="reload" class="ghost" title="在 PowerPoint 改過並存檔後按這裡"><span data-icon="reload"></span>重新讀取</button>
-      <button id="shutdown" class="ghost" title="停止接收意見並關掉程式"><span data-icon="power"></span>關閉</button>
+      <div class="capsule lg lg-clear">
+        <button id="openDeck" class="ghost" title="選一份 pptx"><span data-icon="folder"></span>開啟簡報</button>
+        <button id="reload" class="ghost" title="在 PowerPoint 存檔後，重新讀進來"><span data-icon="reload"></span>重新讀取</button>
+      </div>
+      <!-- appearance, help (connect Claude) and settings; the window's own close button quits -->
+      <div class="capsule lg lg-clear">
+        <button id="theme" class="icon"></button>
+        <button id="help" class="icon" aria-label="連接 Claude" title="連接 Claude"><span data-icon="help" data-size="17"></span></button>
+        <button id="settings" class="icon" aria-label="設定" title="設定"><span data-icon="gear" data-size="17"></span></button>
+      </div>
     </div>
   </header>
 
   <main>
-    <nav id="thumbs" aria-label="投影片列表"></nav>
+    <nav id="thumbs" class="scrolls" aria-label="投影片列表"></nav>
     <div id="resizeLeft" class="resizer" role="separator" aria-orientation="vertical" title="拖曳調整寬度，雙擊恢復"></div>
     <div id="resizeRight" class="resizer" role="separator" aria-orientation="vertical" title="拖曳調整寬度，雙擊恢復"></div>
+    <div id="resizeNotes" class="resizer across" role="separator" aria-orientation="horizontal" title="拖曳調整投影片大小，雙擊恢復"></div>
 
     <section id="slideArea">
       <div class="bar">
-        <div class="pager">
+        <div class="capsule lg lg-clear">
           <button id="prevSlide" class="icon" aria-label="上一頁" title="上一頁（←）"><span data-icon="left"></span></button>
           <span id="slideNo"></span>
           <button id="nextSlide" class="icon" aria-label="下一頁" title="下一頁（→）"><span data-icon="right"></span></button>
         </div>
         <div class="slideTools">
-          <button id="showPrev" class="toggle" hidden title="切換修改前／修改後"><span>修改前</span><span>修改後</span></button>
-          <button id="revert" class="ghost danger" hidden title="把最近一次修改還原"><span data-icon="undo"></span>退回上一版</button>
+          <div id="showPrev" class="seg lg lg-clear" role="tablist" hidden><button data-value="before" role="tab">修改前</button><button data-value="after" class="on" role="tab">修改後</button></div>
+          <button id="revert" class="ghost danger" hidden title="把這一輪的修改全部還原"><span data-icon="undo"></span>退回上一版</button>
         </div>
       </div>
       <div id="stage">
@@ -47,7 +58,9 @@
     </section>
 
     <aside>
-      <section id="changes" class="card changesCard" hidden>
+      <!-- the panels scroll here; 送出 stays below them, never on top of them -->
+      <div class="sideScroll">
+      <section id="changes" class="card lg changesCard" hidden>
         <div class="cardHead">
           <span class="cardTitle green"><span data-icon="check"></span>剛改好</span>
           <span id="changeStats" class="stats"></span>
@@ -55,77 +68,77 @@
         </div>
         <div id="changeKinds" class="kinds"></div>
         <p id="changeReply" class="reply"></p>
-        <ol id="changeList"></ol>
+        <ol id="changeList" class="scrolls"></ol>
       </section>
       <button id="openChanges" class="reopen" hidden></button>
 
-      <section id="composer" class="card composer">
-        <div class="modes" role="tablist">
-          <button id="modeDetail" class="on" role="tab" title="點投影片上的某一處，針對那裡給意見"><span data-icon="pointer"></span>精修</button>
-          <button id="modeGlobal" role="tab" title="說想達成的目標，Claude 看完整份（或指定範圍）再一起改"><span data-icon="flow"></span>整體方向</button>
+      <section id="composer" class="card lg composer">
+        <div id="mode" class="seg even" role="tablist">
+          <button data-value="detail" class="on" role="tab" title="點投影片上的某一處，針對那裡給意見"><span data-icon="pointer"></span>精修</button>
+          <button data-value="global" role="tab" title="說想達成的目標，Claude 看完整份（或指定範圍）再一起改"><span data-icon="flow"></span>整體方向</button>
         </div>
         <div id="selection"></div>
-        <div id="scopes" class="scopes" hidden></div>
-        <textarea id="comment" rows="3" placeholder="寫下意見…（Ctrl + Enter 加入）"></textarea>
+        <div id="scopes" class="scopes scrolls" hidden></div>
+        <textarea id="comment" rows="3" placeholder="寫下意見…"></textarea>
         <div id="tags"></div>
         <div class="row">
           <button id="mic"><span data-icon="mic"></span>說話</button>
-          <button id="add" class="primary soft" title="Ctrl + Enter"><span data-icon="plus"></span>加入意見</button>
+          <button id="add" class="primary"><span data-icon="plus"></span>加入意見</button>
         </div>
         <div id="micMsg" class="msg" role="status"></div>
       </section>
 
-      <section id="queue" class="card" hidden>
+      <section id="queue" class="card lg" hidden>
         <div class="cardHead">
           <span class="cardTitle"><span data-icon="inbox"></span>待送出</span>
           <span id="queueCount" class="count"></span>
         </div>
         <ol id="list"></ol>
       </section>
+      </div>
 
       <div class="sendBar">
         <button id="send" class="primary" disabled><span data-icon="send"></span><span id="sendText">送出</span></button>
       </div>
     </aside>
 
-    <section id="notesArea" class="card">
+    <section id="notesArea" class="card lg">
       <div class="cardHead">
         <span class="cardTitle"><span data-icon="notes"></span>講稿</span>
         <button id="editNotes" class="ghost small"><span data-icon="edit" data-size="14"></span>直接修改</button>
+        <span id="notesSaved" class="saved" role="status"></span>
       </div>
-      <div id="notes"></div>
-      <div id="notesEditor" hidden>
-        <textarea id="notesText" rows="10"></textarea>
-        <div class="row">
-          <button id="saveNotes" class="primary">儲存講稿</button>
-          <button id="cancelNotes">取消</button>
-        </div>
-      </div>
+      <div id="notes" class="scrolls"></div>
+      <textarea id="notesText" class="scrolls" aria-label="講稿" hidden></textarea>
     </section>
   </main>
 
-  <dialog id="openDialog" class="openDlg">
-    <form method="dialog" id="openForm">
+  <!-- Open a presentation. With none open, as every time the app is opened, this is the page:
+       the app's name over the panel (style.css: body.start). With one open, the panel comes over it. -->
+  <dialog id="openDialog" class="openDlg" aria-label="開啟簡報" tabindex="-1">
+    <div class="openHero">
+      <span class="app-mark large" aria-hidden="true"><span data-icon="slide" data-size="34"></span></span>
+      <h1 id="startName"></h1>
+      <p>選一份簡報，或把 pptx 拖進視窗</p>
+    </div>
+    <section class="card lg openPanel">
       <div class="cardHead">
         <span class="cardTitle"><span data-icon="folder"></span>開啟簡報</span>
         <button type="button" id="openClose" class="icon" aria-label="關閉"><span data-icon="close"></span></button>
       </div>
-      <div class="pathRow">
-        <input id="openPath" type="text" spellcheck="false" placeholder="貼上 pptx 的完整路徑，或按「瀏覽」">
-        <button type="button" id="browse"><span data-icon="folder"></span>瀏覽…</button>
-      </div>
-      <div id="recentBox" hidden>
+      <div id="recentBox">
         <div class="recentTitle">最近開過</div>
-        <ul id="recentList"></ul>
+        <ul id="recentList" class="scrolls"></ul>
+        <p id="recentNone" class="recentNone" hidden>開過的簡報會列在這裡</p>
       </div>
       <p id="openMsg" class="msg" role="status"></p>
-      <div class="row">
-        <button type="submit" id="openGo" class="primary">開啟</button>
-      </div>
-    </form>
+      <button type="button" id="browse" class="primary"><span data-icon="folder"></span>選擇簡報…</button>
+    </section>
   </dialog>
 
   <div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" hidden></button></div>
+  <script src="icons.js"></script>
+  <script src="kit.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

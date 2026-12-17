@@ -1,0 +1,92 @@
+/* Liquid Glass, shared by the annotator page and the desktop app's own windows.
+   One recipe (see desktop/DESIGN.md): a faint tint, a rim lit from the top-left, a soft
+   shadow, and, in Chromium, refraction at the edges (glass.js). Mark a surface with
+   class "lg"; "lg-clear" is the clear variant for small controls over content, "lg-lens" the lens
+   a held selection becomes (glass.js). */
+:root {
+  --lg-tint: rgba(255, 255, 255, .10);
+  --lg-solid: rgba(246, 247, 251, .97);          /* Reduce Transparency */
+  /* the edge, as measured on iOS 26: a hairline of light along the top and the bottom, almost none
+     on the sides; a short glow inside it; a faint dark hairline outside */
+  --lg-rim: linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .04) 5px,
+            rgba(255, 255, 255, .04) calc(100% - 5px), rgba(255, 255, 255, .65));
+  --lg-rim-opacity: 1;
+  --lg-sheen: radial-gradient(120% 70% at 12% -10%, rgba(255, 255, 255, .30), transparent 55%);
+  --lg-shadow: inset 0 4px 4px -4px rgba(255, 255, 255, 1), inset 0 8px 8px -8px rgba(255, 255, 255, .4),
+               inset 0 -4px 4px -4px rgba(255, 255, 255, .5), inset 0 -8px 8px -8px rgba(255, 255, 255, .3),
+               0 0 0 .5px rgba(20, 30, 60, .22), 0 1px 3px rgba(20, 30, 60, .07), 0 22px 44px -20px rgba(20, 30, 70, .32);
+  --lg-fallback: blur(8px) saturate(1.6);        /* where refraction is not available */
+  --lg-dim: transparent;                         /* clear glass over bright content */
+  --bar-dim: rgba(248, 248, 251, .88);          /* a bar that content scrolls under: iOS light bars hide about nine tenths of it */
+  /* the lens: clearer and brighter than the bar; a fine edge all round, lit along the top and the
+     bottom, with a band of light inside the bottom edge (iOS) */
+  --lens-tint: rgba(255, 255, 255, .22);
+  --lens-rim: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .3) 6px,
+              rgba(255, 255, 255, .3) calc(100% - 6px), rgba(255, 255, 255, .9));
+  --lens-shadow: inset 0 4px 4px -4px rgba(255, 255, 255, .9), inset 0 -7px 6px -6px rgba(255, 255, 255, .85),
+                 0 0 0 .5px rgba(20, 30, 60, .3), 0 10px 26px -10px rgba(20, 30, 70, .4);
+}
+html.dark {
+  --lg-tint: rgba(255, 255, 255, .06);
+  --lg-solid: rgba(28, 30, 38, .97);
+  --lg-rim: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .03) 5px,
+            rgba(255, 255, 255, .03) calc(100% - 5px), rgba(255, 255, 255, .45));
+  --lg-sheen: radial-gradient(120% 70% at 12% -10%, rgba(255, 255, 255, .10), transparent 55%);
+  --lg-shadow: inset 0 4px 4px -4px rgba(255, 255, 255, .5), inset 0 8px 8px -8px rgba(255, 255, 255, .18),
+               inset 0 -4px 4px -4px rgba(255, 255, 255, .25), inset 0 -8px 8px -8px rgba(255, 255, 255, .12),
+               0 0 0 .5px rgba(0, 0, 0, .6), 0 22px 44px -20px rgba(0, 0, 0, .7);
+  --lg-dim: rgba(0, 0, 0, .35);
+  --bar-dim: rgba(26, 26, 30, .84);
+  --lens-tint: rgba(255, 255, 255, .05);
+  --lens-rim: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .16) 6px,
+              rgba(255, 255, 255, .16) calc(100% - 6px), rgba(255, 255, 255, .55));
+  --lens-shadow: inset 0 4px 4px -4px rgba(255, 255, 255, .45), inset 0 -7px 6px -6px rgba(255, 255, 255, .35),
+                 0 0 0 .5px rgba(0, 0, 0, .55), 0 12px 30px -10px rgba(0, 0, 0, .7);
+}
+
+.lg { position: relative; isolation: isolate; background: var(--lg-tint); box-shadow: var(--lg-shadow);
+  -webkit-backdrop-filter: var(--lg-fallback); backdrop-filter: var(--lg-fallback); }
+.lg-clear { background: linear-gradient(var(--lg-dim), var(--lg-dim)), var(--lg-tint); }
+/* the lens: over the page, where the pointer holds a selection; refracted harder (glass.js) */
+.lg-lens { position: fixed; left: 0; z-index: 100; display: none; pointer-events: none;
+  --lg-tint: var(--lens-tint); --lg-rim: var(--lens-rim); --lg-rim-width: 1px; --lg-shadow: var(--lens-shadow); }
+.lg-lens.lifted { display: block; }
+/* the rim: a hairline ring, lit along the top and the bottom */
+.lg::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--lg-rim-width, .5px); pointer-events: none;
+  background: var(--lg-rim); opacity: var(--lg-rim-opacity); z-index: 1; transition: opacity .3s;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* the sheen: a broad soft highlight from the same light */
+.lg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: var(--lg-sheen); z-index: -1; }
+
+/* touch light: a button set in glass lights up where the pointer is, most while pressed
+   (glass.js keeps --px / --py at the pointer) */
+.lg button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(90px circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, .38), transparent 65%);
+  transition: opacity .3s; }
+.lg button:hover:not(:disabled)::after { opacity: .55; }
+.lg button:active:not(:disabled)::after { opacity: 1; transition-duration: .08s; }
+
+/* pressed clear glass flexes like gel: a quick squash, then it settles a little larger */
+@keyframes lg-gel { 35% { transform: scale(1.12, .93); } 65% { transform: scale(1.03, 1.07); } 100% { transform: scale(var(--press-scale, 1.06)); } }
+.lg-clear:not(.dragging) > button:active:not(:disabled) { animation: lg-gel .45s ease-out forwards; }
+
+/* the window in the background: the glass recedes (macOS), its edge and sheen dimmer */
+html.window-inactive { --lg-rim-opacity: .45; }
+html.window-inactive .lg::after { opacity: .5; }
+
+/* Accessibility: System Settings › Accessibility › Display */
+@media (prefers-reduced-transparency: reduce) {
+  .lg, .lg-clear { background: var(--lg-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .lg::after { display: none; }
+}
+html.reduce-transparency .lg, html.reduce-transparency .lg-clear {
+  background: var(--lg-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.reduce-transparency .lg::after { display: none; }
+@media (prefers-contrast: more) {
+  .lg { box-shadow: var(--lg-shadow), 0 0 0 1px rgba(20, 30, 60, .45); }
+  html.dark .lg { box-shadow: var(--lg-shadow), 0 0 0 1px rgba(255, 255, 255, .5); }
+}
+html.increase-contrast .lg { box-shadow: var(--lg-shadow), 0 0 0 1px rgba(20, 30, 60, .45); }
+html.dark.increase-contrast .lg { box-shadow: var(--lg-shadow), 0 0 0 1px rgba(255, 255, 255, .5); }

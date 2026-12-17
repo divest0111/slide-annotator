@@ -298,7 +298,7 @@ def main():
             if sub["status"] == "read" and all(a["target"] == "structure" for a in sub["annotations"]):
                 sub["status"] = "done"
                 write_json(sub_path, sub)
-        print(f"已存 {len(parts)} 個大段，標註台會自動更新。")
+        print(f"已存 {len(parts)} 個大段，畫面會自動更新。")
         return
     s = structure(deck.working, deck.folder)
     print(f"來源：{s['source']}（{s['count']} 頁）")

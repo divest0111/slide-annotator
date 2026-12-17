@@ -7,6 +7,11 @@ profile/
 # Third-party slide-building scripts, license unknown
 slidekit/
 __pycache__/
+# Desktop app: installed packages and build output
+node_modules/
+desktop/dist/
+desktop/stage/
+desktop/ui/
 # Slides and papers stay on your own machine
 *.pptx
 *.pdf

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:">
+  <title>元件總覽</title>
+  <!-- Every part of the kit (app/web/kit.js), live, with the line that makes it. For whoever builds
+       a new screen: open this file in the app's own browser engine (Chromium), after
+       `node scripts/ui.mjs` has copied the design system into ui/. Not a window of the app. -->
+  <link rel="stylesheet" href="ui/base.css">
+  <link rel="stylesheet" href="ui/glass.css">
+  <link rel="stylesheet" href="pages.css">
+  <script src="ui/glass.js"></script>
+</head>
+<body>
+  <main class="page" id="kit"></main>
+  <script src="ui/icons.js"></script>
+  <script src="ui/kit.js"></script>
+  <script src="kit.demo.js"></script>
+</body>
+</html>
