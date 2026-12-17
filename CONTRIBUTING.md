@@ -54,7 +54,6 @@ app/
   profile.py         三層紀錄
   plugins/           選配模組：voice.py、remote_voice.py（共用伺服器）、recorder.py（收音）、punctuation.py
 requirements/        每個模組各自的套件清單
-server/asr/          共用語音伺服器（選配，架在有 GPU 的機器上）
 docs/images/         README 的截圖
 setup.sh / setup.ps1 開發用：在這個資料夾裝 .venv
 ```

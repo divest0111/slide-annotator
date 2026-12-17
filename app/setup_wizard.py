@@ -18,7 +18,7 @@ VOICE_MODELS = {
               "Whisper large-v3-turbo：較小較快。下載約 1.6 GB，建議 NVIDIA 顯卡 4 GB 以上"),
     "small": ("openai/whisper-small",
               "Whisper small：最輕量。下載約 1 GB，沒有顯卡也能跑，但較不準"),
-    "remote": (None, "用共用的語音伺服器辨識（見 server/asr）：不下載模型，這台電腦只負責錄音。需要伺服器網址和金鑰"),
+    "remote": (None, "用共用的語音伺服器辨識：不下載模型，這台電腦只負責錄音。需要伺服器網址和金鑰"),
     "none": (None, "不安裝語音模型（打字，或用 Windows 內建的 Win+H）"),
 }
 MAC = sys.platform == "darwin"
@@ -30,7 +30,7 @@ if MAC:
                   "Whisper large-v3-turbo：較小較快。下載約 1.6 GB，建議記憶體 16 GB 以上"),
         "small": (VOICE_MODELS["small"][0],
                   "Whisper small：最輕量。下載約 1 GB，但較不準"),
-        "remote": (None, "用共用的語音伺服器辨識（見 server/asr）：不下載模型，這台電腦只負責錄音。需要伺服器網址和金鑰"),
+        "remote": (None, "用共用的語音伺服器辨識：不下載模型，這台電腦只負責錄音。需要伺服器網址和金鑰"),
         "none": (None, "不安裝語音模型（打字，或用 macOS 內建的聽寫：按兩下 Fn／🌐 鍵）"),
     }
 

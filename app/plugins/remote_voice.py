@@ -1,4 +1,4 @@
-"""Speech to text on a shared server (see server/asr) instead of on this computer.
+"""Speech to text on a shared server instead of on this computer.
 
 For computers that cannot run a speech model themselves. The recording is still made here
 (recorder.py); only the WAV is sent, over the URL in config.json, with the access key.

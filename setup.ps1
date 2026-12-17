@@ -3,7 +3,7 @@
 #   .\setup.ps1 -Voice breeze -Punctuation yes     no questions
 #   .\setup.ps1 -Voice none -Punctuation no        core only (smallest install)
 #   .\setup.ps1 -Voice remote -VoiceUrl URL -VoiceModel qwen
-#                                                  use a shared speech server (see server/asr);
+#                                                  use a shared speech server;
 #                                                  asks for the key, or reads it from
 #                                                  $env:SLIDE_ANNOTATOR_VOICE_KEY
 param(

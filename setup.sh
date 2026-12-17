@@ -4,7 +4,7 @@
 #   ./setup.sh --voice breeze --punctuation yes    no questions
 #   ./setup.sh --voice none --punctuation no       core only (smallest install)
 #   ./setup.sh --voice remote --voice-url URL --voice-model qwen
-#                                                  use a shared speech server (see server/asr);
+#                                                  use a shared speech server;
 #                                                  asks for the key, or reads it from
 #                                                  SLIDE_ANNOTATOR_VOICE_KEY
 # -Voice / -Punctuation (the setup.ps1 spelling) work too.
