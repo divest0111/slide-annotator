@@ -172,5 +172,5 @@
 ## 要改的是 App 本身（程式、介面），不是簡報
 
 這跟上面的流程無關。動手前先讀 `desktop/DESIGN.md`（設計規範）並照做，改完照它最後一節檢查。
-元件長什麼樣、怎麼建立：`desktop/kit.html`。怎麼執行和打包：README.md 的「開發」。
+元件長什麼樣、怎麼建立：`desktop/kit.html`。怎麼執行和打包：CONTRIBUTING.md。
 <!-- /developers -->

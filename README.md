@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/divest0111/slide-annotator/releases/latest"><img src="https://img.shields.io/github/v/release/divest0111/slide-annotator?label=%E4%B8%8B%E8%BC%89" alt="下載最新版"></a>
   <img src="https://img.shields.io/badge/macOS-Apple%20%E6%99%B6%E7%89%87-111?logo=apple" alt="macOS（Apple 晶片）">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 和 11">
+  <img src="https://img.shields.io/badge/Windows-64%20%E4%BD%8D%E5%85%83-0078D6" alt="Windows（64 位元）">
 </p>
 
 <p align="center">
@@ -185,15 +185,7 @@ PowerPoint for Mac 沒有「不開視窗」的模式，所以簡報精修台讓 
 
 ## 開發
 
-```sh
-./setup.sh                         # 第一次：在這個資料夾裝 .venv（Windows：setup.ps1）
-npm --prefix desktop install       # 第一次
-npm --prefix desktop start         # 開發：直接跑這個資料夾的程式，改了重新載入就生效
-npm --prefix desktop run dist:mac  # 打包成 desktop/dist/SlidePolish-<版本>-mac-arm64.dmg（Windows：dist:win）
-```
-
-改介面或程式之前，先讀 [desktop/DESIGN.md](desktop/DESIGN.md)（設計規範）。
-專案結構、程式怎麼放進 App、要注意的事，見 [CONTRIBUTING.md](CONTRIBUTING.md)。
+要改這個 App，見 [CONTRIBUTING.md](CONTRIBUTING.md)：怎麼執行、打包、專案結構，改介面前要讀的設計規範。
 
 ## 用到的開源專案
 
