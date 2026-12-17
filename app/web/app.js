@@ -228,6 +228,7 @@ function updateHeader() {
     $("deckName").title = server.deck ? `${server.deck}（按一下改名）` : "";
     $("deckName").disabled = !server.name;
   }
+  // The window carries the app's name too, after the presentation's (the user's choice; DESIGN.md §12).
   document.title = server.name ? `${server.name} — ${server.appTitle}` : server.appTitle;      // the name: app/brand.json
   // The file changed outside the annotator: say so, and light up the one button that fixes it.
   if (server.stale) setStatus("warn", "簡報在別處改過");

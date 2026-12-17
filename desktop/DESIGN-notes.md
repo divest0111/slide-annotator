@@ -35,6 +35,13 @@
 - 透鏡：按住時整條列也變大約 13 點；底緣映出列下方的內容；透鏡底下列本身的霧面會消失；降落時 iOS 會先縮過頭再回來。
 - 透鏡飛行時 iOS 整段都是扁的，我們只在最快那一段扁。
 
-## 三、參考
+## 三、還沒照官方規範做到的
 
-kube.io（凸面折射）、Kyant 的 AndroidLiquidGlass、Liquid Glass Studio（透鏡尺寸、邊緣反光的做法）；Anthropic 的 frontend-design 原則、Vercel Web Interface Guidelines。
+規則的出處見 `DESIGN.md` 的「依據」。下面是查過、知道還沒做到的：
+
+- 工具列的「重新讀取」和外觀切換，選單列裡沒有對應的指令。HIG 要每個工具列上的功能在選單列也找得到（[Toolbars › macOS](https://developer.apple.com/design/human-interface-guidelines/toolbars#macOS)）。
+- 講稿只比框多一點點時，會出現只能捲幾 px 的捲軸（Mac 三行、Windows 五行）。Vercel 要只顯示有用的捲軸（[No excessive scrollbars](https://vercel.com/design/guidelines#no-excessive-scrollbars)）。
+
+## 四、參考
+
+kube.io（凸面折射）、Kyant 的 AndroidLiquidGlass、Liquid Glass Studio（透鏡尺寸、邊緣反光的做法）。規範的出處都在 `DESIGN.md` 的「依據」和每條規則後面。

@@ -732,6 +732,8 @@ const pageUnsaved = () => Promise.race([
   new Promise((done) => setTimeout(() => done(""), 5000)),
 ]);
 
+const QUIT_WATCH_MS = 3000;     // how often the quit alert checks whether the notes got saved meanwhile
+
 // Before quitting: true when what was typed is saved, or the user chose to let it go. HIG (Alerts):
 // the title says what happened, the text how to fix it, the button what pressing it does (as macOS's
 // 刪除並結束); no default button, so the alert is read first. Words as macOS: 無法儲存文件「…」。
@@ -739,12 +741,22 @@ async function mayQuit() {
   const why = await pageUnsaved();
   if (!why) return true;
   win?.show();
+  // The retries go on behind the alert: once the notes are in, it closes by itself and quitting goes on.
+  const done = new AbortController();
+  let saved = false;
+  const watch = setInterval(async () => {
+    if (!saved && !await pageUnsaved()) {
+      saved = true;
+      done.abort();
+    }
+  }, QUIT_WATCH_MS);
   const { response } = await dialog.showMessageBox(win, {
     // defaultId = cancelId: on macOS no button takes Return (Electron has no "no default"); Esc
     // cancels. noLink: plain buttons on Windows, not command links.
     type: "warning", message: "無法儲存講稿。", detail: why,
-    buttons: ["捨棄並結束", "取消"], defaultId: 1, cancelId: 1, noLink: true });
-  return response === 0;
+    buttons: ["捨棄並結束", "取消"], defaultId: 1, cancelId: 1, noLink: true, signal: done.signal });
+  clearInterval(watch);
+  return saved || response === 0;
 }
 
 // New settings take effect in a fresh program. What is typed is saved first; what cannot be saved
