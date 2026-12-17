@@ -1,6 +1,6 @@
 {
   "name": "slide-annotator-desktop",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Desktop app for refining finished slides with Claude (name: ../app/brand.json)",
   "main": "main.js",
