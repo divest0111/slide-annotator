@@ -615,11 +615,10 @@ const SETUP = {
   state: setupState,
   "install-env": installEnvironment,
   "voice-apply": async (params) => {
+    const running = settings().setupDone && backend;
+    if (running && !await notesKept("套用")) return { ok: false, error: "無法儲存講稿。" };
     const result = await applyVoice(params);
-    if (result.ok && settings().setupDone && backend) {
-      await restartBackend();
-      await start();
-    }
+    if (result.ok && running) await restartProgram();
     return result;
   },
   "voice-test": ({ url, model, key }) => run(python(), ["-X", "utf8", "-m", "app.doctor", "voice-test", url, model],
@@ -693,21 +692,15 @@ const SETUP = {
   "claude-mode": async ({ auto, autoModel }) => {
     const now = settings();
     if (Boolean(auto) === Boolean(now.auto) && (autoModel || "") === (now.autoModel || "")) return { ok: true };
+    if (backend && !await notesKept("套用")) return { ok: false };     // 取消: the setting stays as it was
     saveSettings({ auto: Boolean(auto), autoModel: autoModel || "" });
-    if (backend) {
-      await restartBackend();
-      await start();
-    }
+    await restartProgram();
     return { ok: true };
   },
   // The switches were turned on in System Settings: only a new process gets what macOS now
-  // allows, so the program behind the page starts afresh (what is being typed is saved first).
+  // allows, so the program behind the page starts afresh.
   "permissions-changed": async () => {
-    if (backend) {
-      await pageSaved();
-      await restartBackend();
-      await start();
-    }
+    await restartProgram();
     return { ok: true };
   },
   "show-home": () => {
@@ -735,11 +728,37 @@ function setAppearance(mode) {
 }
 
 // ---- window and menu ---------------------------------------------------------------
-// What is still being typed in the page (app.js: saveNow) is saved before the program behind it stops.
-const pageSaved = () => Promise.race([
-  Promise.resolve(win?.webContents.executeJavaScript("window.saveNow?.()")).catch(() => {}),
-  new Promise((done) => setTimeout(done, 5000)),
+// What is still being typed in the page (app.js: saveNow) is saved before the program behind it
+// stops. Resolves to why it could not be ("" when it is saved, or no page answers within 5 s).
+const pageUnsaved = () => Promise.race([
+  Promise.resolve(win?.webContents.executeJavaScript("window.saveNow?.()")).then((why) => why || "", () => ""),
+  new Promise((done) => setTimeout(() => done(""), 5000)),
 ]);
+
+// Before the program behind the page stops (quit, restart): true when what was typed is saved, or
+// the user chose to `verb` anyway. HIG (Alerts): the title says what happened, the text how to fix
+// it, the button names the result; no default button, so the alert is read first. The words are
+// macOS's own: 無法儲存文件「…」。, 仍要儲存.
+async function notesKept(verb) {
+  const why = await pageUnsaved();
+  if (!why) return true;
+  win?.show();
+  const { response } = await dialog.showMessageBox(win, {
+    // defaultId = cancelId: on macOS no button takes Return (Electron has no "no default"); Esc cancels
+    type: "warning", message: "無法儲存講稿。", detail: why,
+    buttons: [`仍要${verb}`, "取消"], defaultId: 1, cancelId: 1 });
+  return response === 0;
+}
+
+// New settings take effect in a fresh program; what is typed in the page is kept first.
+// Returns false when the user chose to stay.
+async function restartProgram() {
+  if (!backend) return true;
+  if (!await notesKept("套用")) return false;
+  await restartBackend();
+  await start();
+  return true;
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -863,15 +882,21 @@ if (!app.requestSingleInstanceLock()) {
     openDeck(file);
   });
   app.on("window-all-closed", () => app.quit());
+  // Quit in order: what is typed is saved (or the user lets it go, or stays), then the program stops.
+  let leaving = null;
   app.on("before-quit", (event) => {
     if (quitting) return;
-    quitting = true;
-    task?.kill();
-    login?.kill();
-    if (!backend) return;
     event.preventDefault();
-    if (win) win.hide();
-    pageSaved().then(stopBackend).then(() => app.quit());
+    leaving ??= notesKept("結束").then(async (go) => {
+      leaving = null;
+      if (!go) return;
+      quitting = true;
+      task?.kill();
+      login?.kill();
+      win?.hide();
+      if (backend) await stopBackend();
+      app.quit();
+    });
   });
   process.on("exit", () => backend?.child?.kill("SIGKILL"));
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => app.quit());

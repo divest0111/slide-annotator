@@ -272,7 +272,16 @@ $("deckName").onclick = () => {
     if (!keep || !name || name === server.name) return;
     label.textContent = name;
     try {
+      await notesSaver.saveAll();      // the notes in line carry the old file name
+      const before = storeKey();
       const result = await post("/api/rename", { name });
+      // The same presentation under a new name: its unsent comments move along, and the page keeps its place.
+      server = { ...server, deck: result.deck, name: result.name };
+      const stored = localStorage.getItem(before);
+      if (stored !== null) {
+        localStorage.setItem(storeKey(), stored);
+        localStorage.removeItem(before);
+      }
       toast(`已改名為「${result.name}」`);
     } catch (error) {
       label.textContent = server.name;
@@ -636,9 +645,16 @@ $("notes").addEventListener("touchend", () => setTimeout(pickWords, 350));
 // Saves each key's newest value a moment after the last change, and at once on flush(). One save
 // at a time; what changed meanwhile goes out next, and a save that failed is tried again, so
 // nothing typed is dropped. get(key): the value still on its way; sending: a save is running.
-function autosaver(save, { wait = 2000, retry = 8000, saved, failed } = {}) {
+// saveAll(): everything typed so far is saved now, or it throws why not (the retries go on). Call
+// it before anything that would leave what is typed behind: another deck, a rename, a revert.
+// failure: what a message about a failed save says first; error.reason is then the why alone.
+function autosaver(save, { wait = 2000, retry = 8000, failure = "", saved, failed } = {}) {
   const unsaved = new Map();
-  let timer = null, last = Promise.resolve(), sending = 0;
+  let timer = null, last = Promise.resolve(), sending = 0, problem = null;
+  const why = (error) => {
+    const reason = error?.message || "請稍候再試。";
+    return Object.assign(new Error(failure + reason), { reason, settings: error?.settings });
+  };
   const soon = (ms) => { clearTimeout(timer); timer = setTimeout(flush, ms); };
   function flush() {
     clearTimeout(timer);
@@ -649,10 +665,12 @@ function autosaver(save, { wait = 2000, retry = 8000, saved, failed } = {}) {
         try {
           await save(key, value);
           if (unsaved.get(key) === value) unsaved.delete(key);
+          problem = null;
           saved?.(key);
         } catch (error) {
+          if (!problem) failed?.(why(error));      // said once; the retries go on quietly
+          problem = error;
           soon(retry);
-          failed?.(error);
         } finally {
           sending -= 1;
         }
@@ -663,6 +681,10 @@ function autosaver(save, { wait = 2000, retry = 8000, saved, failed } = {}) {
   return {
     later(key, value) { unsaved.set(key, value); soon(wait); },
     flush,
+    async saveAll() {
+      await flush();
+      if (unsaved.size) throw why(problem);
+    },
     get: (key) => unsaved.get(key),
     get sending() { return sending > 0; },
     get busy() { return unsaved.size > 0; },
@@ -675,13 +697,16 @@ const notesSaver = autosaver(async (n, { deck, text }) => {
   if (version === seenVersion + 1) seenVersion = version;     // our own save: nothing to show again
   $("revert").hidden = false;
 }, {
+  failure: "無法儲存講稿。",      // then why, as macOS says it: 無法儲存文件「…」。
   saved: () => { if (!notesSaver.busy) $("notesSaved").textContent = "已儲存"; },
   failed: (error) => {
     $("notesSaved").textContent = "還沒儲存";
     fail(error);
   },
 });
-window.saveNow = notesSaver.flush;      // the desktop app asks for this before it quits
+// The desktop app asks this before the program behind the page stops: "" when everything is saved,
+// otherwise why not (its own box says the notes are not saved, and lets the user choose).
+window.saveNow = () => notesSaver.saveAll().then(() => "", (error) => error.reason);
 
 $("notesText").oninput = () => {
   notesSaver.later(current, { deck: server.deck, text: $("notesText").value });
@@ -1103,7 +1128,7 @@ $("send").onclick = async () => {
   }
   if (!items.length) return;
   try {
-    await notesSaver.flush();      // Claude reads the file: what was typed is in it first
+    await notesSaver.saveAll();      // Claude reads the file: what was typed is in it first
     const result = await post("/api/submit", { annotations: items });
     const n = items.length;
     items = [];
@@ -1366,6 +1391,11 @@ async function ask({ message, detail, ok }) {
 }
 
 $("revert").onclick = async () => {
+  try {
+    await notesSaver.saveAll();      // what is typed goes in first, so the revert is not undone after
+  } catch (error) {
+    return fail(error);
+  }
   if (!await ask({ message: "退回上一版？", detail: "這一輪的修改會全部還原。", ok: "退回" })) return;
   try {
     await post("/api/revert");
@@ -1475,8 +1505,8 @@ function choose(where, asking = "") {
     try {
       const path = await where();
       if (!path) return say("");
+      await notesSaver.saveAll();      // this presentation's notes first, or it stays open
       say("正在用 PowerPoint 轉成圖片，簡報越長越久，請稍候…");
-      await notesSaver.flush();      // this presentation's notes first
       const result = await post("/api/open", { path });
       await poll();
       openDialog.close();

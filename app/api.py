@@ -259,7 +259,7 @@ def post(path, query, body):
     if path == "/api/rename":
         with deck_lock:
             if any(edit.open_in_powerpoint(p) for p in (deck.working, Path(deck.state["source"]))):
-                return answer({"error": "請先在 PowerPoint 關閉這份簡報，再改名"}, 400)
+                return answer({"error": "請先在 PowerPoint 關閉這份簡報。"}, 400)
             renamed = rename_deck(deck, json.loads(body)["name"])
         return answer({"ok": True, "deck": renamed.working.name, "name": renamed.name})
     with deck_lock:

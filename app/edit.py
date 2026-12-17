@@ -273,11 +273,16 @@ def snapshot(deck, slides, by=CLAUDE, pictures=None):
     One version per round (see continues): the first save of a round keeps the file; later saves in
     the same round only add their slides to it, so 退回上一版 undoes the whole round and ten small
     fixes are not ten versions. `pictures`: the slides that will look different (default: all).
-    Returns True when it kept a new version (so a failed change can take it back again)."""
+    Each slide's picture is kept the first time the round changes it, so 修改前 shows it as it was
+    before the round. Returns True when it kept a new version (so a failed change can take it back)."""
     state = deck.state
+    pictures = set(slides if pictures is None else pictures)
     if continues(state, slides, by):
         entry = state["history"][-1]
+        kept = set(entry.get("pictures", entry["slides"]))
+        keep_pictures(deck, pictures - kept)
         entry["slides"] = sorted(set(entry["slides"]) | set(slides))
+        entry["pictures"] = sorted(kept | pictures)
         deck.save_state(state)
         return False
     settle(deck)
@@ -285,13 +290,19 @@ def snapshot(deck, slides, by=CLAUDE, pictures=None):
     name = f"{deck.name}_{time.strftime('%Y%m%d-%H%M')}_v{state['version']:04d}.pptx"
     deck.history_dir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(deck.working, deck.history_dir / name)
-    for n in slides if pictures is None else pictures:
-        if deck.image(n).exists():
-            shutil.copyfile(deck.image(n), deck.image(n, previous=True))
-    state["history"].append({"file": name, "slides": sorted(slides), "time": time.time()})
+    keep_pictures(deck, pictures)
+    state["history"].append({"file": name, "slides": sorted(slides), "pictures": sorted(pictures),
+                             "time": time.time()})
     prune_versions(deck, state)
     deck.save_state(state)
     return True
+
+
+def keep_pictures(deck, slides):
+    """The slides' pictures as they are now become their 修改前."""
+    for n in slides:
+        if deck.image(n).exists():
+            shutil.copyfile(deck.image(n), deck.image(n, previous=True))
 
 
 KEEP_DAYS = 30
@@ -411,7 +422,7 @@ def reload_external(deck):
         before.unlink()
 
 
-LOCKED = "存檔失敗：請先在 PowerPoint 關閉 {name}，再重試。"
+LOCKED = "請先在 PowerPoint 關閉「{name}」。"
 
 
 def open_in_powerpoint(path):
@@ -489,9 +500,7 @@ def revert(deck):
     tmp = working.with_name(working.stem + ".saving.pptx")
     shutil.copyfile(deck.history_dir / last["file"], tmp)
     slides = last["slides"]
-    for n in slides:
-        if deck.image(n).exists():
-            shutil.copyfile(deck.image(n), deck.image(n, previous=True))
+    keep_pictures(deck, slides)
     try:
         with replacing(deck, tmp):
             deck.render(slides or None)

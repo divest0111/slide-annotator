@@ -280,7 +280,12 @@ async function applyVoice(target, card) {
 
 // In settings a change takes effect at once; in the first-run guide, at 開始使用.
 async function saveClaude() {
-  if (!WELCOME) await window.desktop.setup("claude-mode", { auto: claude.mode === "auto", autoModel: claude.model });
+  if (WELCOME) return;
+  const result = await window.desktop.setup("claude-mode", { auto: claude.mode === "auto", autoModel: claude.model });
+  if (!result?.ok) {       // 取消 in the alert: the choice goes back to what is saved
+    claude.mode = null;
+    render();
+  }
 }
 
 function claudeGroup() {
