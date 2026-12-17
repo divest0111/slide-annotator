@@ -345,7 +345,7 @@ def rename_deck(deck, new_name):
     except OSError as exc:
         for frm, to in reversed(done):
             to.rename(frm)
-        raise RenameError(f"改名失敗：{exc}") from None
+        raise RenameError(f"無法改名。{exc}") from None
     renamed_deck = Deck(new_folder)
     state.update(source=str(new_source), working=str(new_working))
     for entry in state.get("history", []):

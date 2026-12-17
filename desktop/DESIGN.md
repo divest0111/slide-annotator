@@ -5,6 +5,24 @@
 - 每個元件的樣子和建立它的程式：`desktop/kit.html`（先在 `desktop/` 跑 `node scripts/ui.mjs`，再用 Chromium 開）。
 - 規則裡的數字是怎麼量出來的、哪裡還沒做到：`desktop/DESIGN-notes.md`。
 
+## 先查官方規範
+
+這份文件只記我們照官方規範定下來的做法。沒寫到、或拿不準的，先去讀官方的，不要憑感覺寫。
+
+| 要做的事 | 先讀 |
+|---|---|
+| 任何介面，從這裡開始 | [Apple Human Interface Guidelines（總覽）](https://developer.apple.com/design/human-interface-guidelines) |
+| 介面上的字：用詞、語氣、錯誤訊息 | [HIG：Writing](https://developer.apple.com/design/human-interface-guidelines/writing)、[Apple Style Guide](https://support.apple.com/zh-tw/guide/applestyleguide/welcome/web) |
+| 對話框：標題、內文、按鈕、預設按鈕 | [HIG：Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts) |
+| 按鈕 | [HIG：Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) |
+| 玻璃和材質 | [HIG：Materials](https://developer.apple.com/design/human-interface-guidelines/materials) |
+| 網頁的互動細節：鍵盤、焦點、表單、動畫 | [Vercel Web Interface Guidelines](https://vercel.com/design/guidelines) |
+| 整體的視覺品質：字體、配色、動態 | [Anthropic frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) |
+
+繁體中文的用字照 macOS 自己的。在 Mac 上可以直接查系統的字串，例如文件和對話框：
+`plutil -convert json -o - /System/Library/Frameworks/AppKit.framework/Resources/Document.loctable`，
+在 `zh_TW` 裡找對應的英文（Don’t Save →「不儲存」、Delete and Quit →「刪除並結束」）。
+
 ## 1. 原則
 
 1. **只用公版元件。** 新畫面用第 4 節的元件來組。不夠用就加進公版，不在頁面裡另寫一份。
@@ -101,7 +119,7 @@
 - 按鈕用動詞（「拷貝提示」「試轉一頁」）。確認用系統原生對話框，按鈕寫動詞，不用「好／OK」。
 - 出錯時，在出錯的地方說一句原因和修法，給直接的按鈕；技術細節收在「詳細資訊」。
 - 錯誤照 macOS 的寫法：先說做不到什麼，再說怎麼修，檔名用「」（「無法儲存講稿。請先在 PowerPoint 關閉「X」。」）。不寫「哎呀」「失敗了」。
-- 對話框（HIG：Alerts）：標題說發生什麼，內文只寫怎麼修，不解釋按鈕。按鈕寫結果：會丟資料的寫「仍要結束」「仍要套用」，另一顆一律是「取消」，取消就是什麼都沒變。不設預設按鈕，讓人先讀。
+- 對話框（HIG：Alerts）：能不問就不問，自己能處理的就處理掉。要問時，標題說發生什麼，內文只寫怎麼修；按鈕用一兩個詞說按下去的結果，像 macOS 的「刪除並結束」（我們的「捨棄並結束」），不寫看不出後果的「仍要套用」；另一顆一律是「取消」，取消就是什麼都沒變。會丟資料時不設預設按鈕（按 Return 不會誤觸，Esc 是取消），讓人先讀；使用者自己選的動作（「退回上一版？」的「退回」）才當預設。
 - 視窗標題寫內容，不寫 App 名稱。文字寫給所有使用者，不寫某個人的情況。
 - 介面上不出現「伺服器」。
 
@@ -113,7 +131,7 @@
 - 第一次使用：先一頁歡迎（這是什麼、要設定哪幾件、一顆「開始設定」），再跟設定同樣的內容，一步一頁；只有「程式環境」是必要的。
 - Mac 的權限：macOS 把每一版（簽章）當成新的 App。簽章變了，App 啟動時清掉 macOS 的舊記錄、打開設定的 PowerPoint 頁；那一頁只放「打開系統設定」和「重新檢查」，不放會重設權限或重開 App 的按鈕。
 - 版本：每次「送出」算一輪、存一版；「退回上一版」退掉整輪。使用者自己打的講稿，同一頁連續打也只算一版。
-- 打字的內容自動儲存：停 2 秒就存，換頁、按「完成」、送出、關 App 時立刻存；存完留在原地，不跳頁、不跳提示。
+- 打字的內容自動儲存：停 2 秒就存，換頁、按「完成」、送出、關 App 時立刻存；存完留在原地，不跳頁、不跳提示。存不進去時一直重試（只提示一次），改設定重新啟動也帶著；換簡報、改名、退回、送出會先停下來說怎麼修，關 App 才問要不要捨棄。
 - 分隔線：拖曳調整，雙擊恢復；投影片下面那條往上拖，講稿就多一點。大小記在 `localStorage.layout`。
 
 ## 9. 寫程式的規範

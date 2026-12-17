@@ -151,7 +151,7 @@ def handle(exe, report, model, budget):
         elif done.returncode != 0:
             detail = (done.stderr or answer)[-300:].strip()
             log(f"claude exit {done.returncode}\nstdout:\n{done.stdout}\nstderr:\n{done.stderr}")
-            note = f"自動修改失敗（{detail or '沒有錯誤訊息'}）。詳見 workspace/auto.log"
+            note = f"無法自動修改（{detail or '沒有錯誤訊息'}）。詳見 workspace/auto.log"
         else:
             log("claude answer:\n" + answer)
             note = answer[:300]

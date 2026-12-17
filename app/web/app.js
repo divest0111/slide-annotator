@@ -185,6 +185,7 @@ async function poll() {
       editingIndex = null;
       current = 1;
       seenVersion = null;
+      notesSaver.flush();      // notes a restart left unsaved go out now that the deck is known
     }
     // Claude saved an outline for this deck: refresh the part picker.
     if (mode === "global" && structure && structureVersion !== structureKey()) loadStructure();
@@ -648,8 +649,15 @@ $("notes").addEventListener("touchend", () => setTimeout(pickWords, 350));
 // saveAll(): everything typed so far is saved now, or it throws why not (the retries go on). Call
 // it before anything that would leave what is typed behind: another deck, a rename, a revert.
 // failure: what a message about a failed save says first; error.reason is then the why alone.
-function autosaver(save, { wait = 2000, retry = 8000, failure = "", saved, failed } = {}) {
-  const unsaved = new Map();
+// keep: a sessionStorage key. What is not saved yet waits there too, so it is still in line when the
+// page loads again (the program restarts for new settings); flush() then sends it out.
+function autosaver(save, { wait = 2000, retry = 8000, failure = "", keep = "", saved, failed } = {}) {
+  const unsaved = new Map(keep ? JSON.parse(sessionStorage.getItem(keep) || "[]") : []);
+  const remember = () => {
+    if (!keep) return;
+    if (unsaved.size) sessionStorage.setItem(keep, JSON.stringify([...unsaved]));
+    else sessionStorage.removeItem(keep);
+  };
   let timer = null, last = Promise.resolve(), sending = 0, problem = null;
   const why = (error) => {
     const reason = error?.message || "請稍候再試。";
@@ -665,6 +673,7 @@ function autosaver(save, { wait = 2000, retry = 8000, failure = "", saved, faile
         try {
           await save(key, value);
           if (unsaved.get(key) === value) unsaved.delete(key);
+          remember();
           problem = null;
           saved?.(key);
         } catch (error) {
@@ -679,7 +688,7 @@ function autosaver(save, { wait = 2000, retry = 8000, failure = "", saved, faile
     return last;
   }
   return {
-    later(key, value) { unsaved.set(key, value); soon(wait); },
+    later(key, value) { unsaved.set(key, value); remember(); soon(wait); },
     flush,
     async saveAll() {
       await flush();
@@ -698,6 +707,7 @@ const notesSaver = autosaver(async (n, { deck, text }) => {
   $("revert").hidden = false;
 }, {
   failure: "無法儲存講稿。",      // then why, as macOS says it: 無法儲存文件「…」。
+  keep: "unsavedNotes",
   saved: () => { if (!notesSaver.busy) $("notesSaved").textContent = "已儲存"; },
   failed: (error) => {
     $("notesSaved").textContent = "還沒儲存";
@@ -705,7 +715,7 @@ const notesSaver = autosaver(async (n, { deck, text }) => {
   },
 });
 // The desktop app asks this before the program behind the page stops: "" when everything is saved,
-// otherwise why not (its own box says the notes are not saved, and lets the user choose).
+// otherwise why not (before quitting it then lets the user choose; a restart takes it along).
 window.saveNow = () => notesSaver.saveAll().then(() => "", (error) => error.reason);
 
 $("notesText").oninput = () => {
@@ -1129,6 +1139,10 @@ $("send").onclick = async () => {
   if (!items.length) return;
   try {
     await notesSaver.saveAll();      // Claude reads the file: what was typed is in it first
+  } catch (error) {
+    return fail(error);
+  }
+  try {
     const result = await post("/api/submit", { annotations: items });
     const n = items.length;
     items = [];
@@ -1137,7 +1151,7 @@ $("send").onclick = async () => {
     refreshItems();
     toast(result.listening ? `已送出 ${n} 則意見，Claude 開始處理` : `已送出 ${n} 則。請到聊天室打「改」`, false, 4000);
   } catch (error) {
-    toast("送出失敗：" + error.message, true, 5000);
+    toast(`無法送出意見。${error.message}`, true, 5000);
   }
 };
 
@@ -1341,7 +1355,7 @@ async function toggleMic() {
   } catch (error) {
     recordingSlide = null;
     showRecording(false);
-    $("micMsg").textContent = "錄音失敗：" + error.message;
+    $("micMsg").textContent = `無法錄音。${error.message}`;
   } finally {
     micBusy = false;
   }

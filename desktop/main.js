@@ -373,7 +373,7 @@ async function start() {
     showStatus({ title: `正在更新${APP}…`, busy: true });
     const result = await installPackages();
     if (!result.ok) {
-      return showStatus({ title: "更新套件失敗", message: result.error, detail: result.output,
+      return showStatus({ title: "無法更新套件", message: result.error, detail: result.output,
                           actions: [["retry", "重試"], ["setup", "打開設定"]] });
     }
     programUpdated = false;
@@ -388,7 +388,7 @@ async function start() {
   try {
     backend = await connect();
   } catch (error) {
-    return showStatus({ title: `${APP}啟動失敗`, message: error.message, detail: error.output,
+    return showStatus({ title: `無法啟動${APP}`, message: error.message, detail: error.output,
                         actions: [["retry", "重試"], ["setup", "打開設定"], ["quit", "結束"]] });
   }
   win.loadURL(`${PAGE}/`);
@@ -615,10 +615,8 @@ const SETUP = {
   state: setupState,
   "install-env": installEnvironment,
   "voice-apply": async (params) => {
-    const running = settings().setupDone && backend;
-    if (running && !await notesKept("套用")) return { ok: false, error: "無法儲存講稿。" };
     const result = await applyVoice(params);
-    if (result.ok && running) await restartProgram();
+    if (result.ok && settings().setupDone) await restartProgram();
     return result;
   },
   "voice-test": ({ url, model, key }) => run(python(), ["-X", "utf8", "-m", "app.doctor", "voice-test", url, model],
@@ -692,7 +690,6 @@ const SETUP = {
   "claude-mode": async ({ auto, autoModel }) => {
     const now = settings();
     if (Boolean(auto) === Boolean(now.auto) && (autoModel || "") === (now.autoModel || "")) return { ok: true };
-    if (backend && !await notesKept("套用")) return { ok: false };     // 取消: the setting stays as it was
     saveSettings({ auto: Boolean(auto), autoModel: autoModel || "" });
     await restartProgram();
     return { ok: true };
@@ -735,29 +732,28 @@ const pageUnsaved = () => Promise.race([
   new Promise((done) => setTimeout(() => done(""), 5000)),
 ]);
 
-// Before the program behind the page stops (quit, restart): true when what was typed is saved, or
-// the user chose to `verb` anyway. HIG (Alerts): the title says what happened, the text how to fix
-// it, the button names the result; no default button, so the alert is read first. The words are
-// macOS's own: 無法儲存文件「…」。, 仍要儲存.
-async function notesKept(verb) {
+// Before quitting: true when what was typed is saved, or the user chose to let it go. HIG (Alerts):
+// the title says what happened, the text how to fix it, the button what pressing it does (as macOS's
+// 刪除並結束); no default button, so the alert is read first. Words as macOS: 無法儲存文件「…」。
+async function mayQuit() {
   const why = await pageUnsaved();
   if (!why) return true;
   win?.show();
   const { response } = await dialog.showMessageBox(win, {
-    // defaultId = cancelId: on macOS no button takes Return (Electron has no "no default"); Esc cancels
+    // defaultId = cancelId: on macOS no button takes Return (Electron has no "no default"); Esc
+    // cancels. noLink: plain buttons on Windows, not command links.
     type: "warning", message: "無法儲存講稿。", detail: why,
-    buttons: [`仍要${verb}`, "取消"], defaultId: 1, cancelId: 1 });
+    buttons: ["捨棄並結束", "取消"], defaultId: 1, cancelId: 1, noLink: true });
   return response === 0;
 }
 
-// New settings take effect in a fresh program; what is typed in the page is kept first.
-// Returns false when the user chose to stay.
+// New settings take effect in a fresh program. What is typed is saved first; what cannot be saved
+// yet goes along with the page (app.js: autosaver keep) and is saved once it can, so nothing to ask.
 async function restartProgram() {
-  if (!backend) return true;
-  if (!await notesKept("套用")) return false;
+  if (!backend) return;
+  await pageUnsaved();
   await restartBackend();
   await start();
-  return true;
 }
 
 function createWindow() {
@@ -887,7 +883,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("before-quit", (event) => {
     if (quitting) return;
     event.preventDefault();
-    leaving ??= notesKept("結束").then(async (go) => {
+    leaving ??= mayQuit().then(async (go) => {
       leaving = null;
       if (!go) return;
       quitting = true;
@@ -927,11 +923,12 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.on("open-settings", (event, pane) => home && showSetup(["general", "powerpoint", "voice", "claude"].includes(pane) ? pane : ""));
   ipcMain.on("appearance-get", (event) => { event.returnValue = nativeTheme.themeSource; });
   // A question before something that cannot be undone easily: native, in the user's language,
-  // the action's verb on the default button and 取消 beside it (HIG: Alerts).
+  // the action's verb on the default button and 取消 beside it (HIG: Alerts: the user chose this
+  // action, so Return confirms it). noLink: plain buttons on Windows, not command links.
   ipcMain.handle("confirm", async (event, { message, detail, ok }) => {
     const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
       type: "warning", message: String(message), detail: detail ? String(detail) : undefined,
-      buttons: [String(ok || "好"), "取消"], defaultId: 0, cancelId: 1 });
+      buttons: [String(ok), "取消"], defaultId: 0, cancelId: 1, noLink: true });
     return response === 0;
   });
   ipcMain.on("appearance-set", (event, mode) => setAppearance(mode));

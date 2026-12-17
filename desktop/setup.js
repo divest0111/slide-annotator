@@ -113,7 +113,7 @@ function envGroup() {
 
 async function installEnv(target, box) {
   const result = await act(target, "install-env", {}, box);
-  if (!result?.ok) box.append(message("bad", `安裝失敗：${result?.error || ""}`));
+  if (!result?.ok) box.append(message("bad", `無法安裝。${result?.error || ""}`));
   await load();
 }
 
@@ -269,7 +269,7 @@ async function applyVoice(target, card) {
       detail: `${LOCAL[voice.local][1]}，需要一段時間。`, ok: "下載" })) return;
   const result = await act(target, "voice-apply", params, card);
   if (!result?.ok) {
-    card.append(message("bad", `沒有套用：${result?.error || ""}`));
+    card.append(message("bad", `無法套用。${result?.error || ""}`));
     return;
   }
   voice.key = "";
@@ -280,12 +280,7 @@ async function applyVoice(target, card) {
 
 // In settings a change takes effect at once; in the first-run guide, at 開始使用.
 async function saveClaude() {
-  if (WELCOME) return;
-  const result = await window.desktop.setup("claude-mode", { auto: claude.mode === "auto", autoModel: claude.model });
-  if (!result?.ok) {       // 取消 in the alert: the choice goes back to what is saved
-    claude.mode = null;
-    render();
-  }
+  if (!WELCOME) await window.desktop.setup("claude-mode", { auto: claude.mode === "auto", autoModel: claude.model });
 }
 
 function claudeGroup() {
