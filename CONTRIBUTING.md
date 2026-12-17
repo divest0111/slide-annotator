@@ -59,3 +59,22 @@ setup.sh / setup.ps1 開發用：在這個資料夾裝 .venv
 ```
 
 要加新模組：在 `app/plugins/` 加一個檔案，在 `plugins/__init__.py` 載入它，並在 `setup_wizard.py` 加安裝步驟。
+
+## 發布新版
+
+Mac 和 Windows 一起發：同一個版本號、同一個 commit。
+
+1. 改版本號：`npm --prefix desktop version X.Y.Z --no-git-tag-version`，commit「版本 X.Y.Z」，併進 `main`。
+2. 打包：Mac 用 `npm --prefix desktop run dist:mac`，Windows 用 `dist:win`。Windows 要從 `core.autocrlf=false` 取出的程式打包，兩邊的程式標記（`program/.bundle`）才會一樣。
+3. 檢查安裝檔：簽章、版本號、裡面的程式跟原始碼一致，沒有 `config.json`、pptx、`.venv`、`workspace/`。
+4. 建草稿 release：標籤 `vX.Y.Z` 指向 `main`，上傳兩個安裝檔，照下面的格式寫說明，最後補上兩個檔的 SHA-256。
+5. 使用者看過說可以，才發布並設成最新版。舊版本留著當歷史紀錄，不刪。
+
+### 更新說明怎麼寫
+
+照 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)：寫給使用者看，不是貼 commit 紀錄。
+
+- 只列這一版的改動，分成「新增、變更、修正、移除」，沒有的分類就不寫。
+- 一項一行，用使用者看得懂的話說現在會怎樣（「改名後，還沒送出的意見不會再從清單消失。」），不寫程式裡的名字。
+- 接著依序寫：安裝（Mac、Windows 各一行，加上從舊版更新要注意的事）、已知問題、完整的變更（跟上一版的比較連結）、兩個檔的 SHA-256。
+- 範例：[v0.1.3 的說明](https://github.com/divest0111/slide-annotator/releases/tag/v0.1.3)。
