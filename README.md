@@ -10,8 +10,8 @@
 
 <p align="center">
   <a href="https://github.com/divest0111/slide-annotator/releases/latest"><img src="https://img.shields.io/github/v/release/divest0111/slide-annotator?label=%E4%B8%8B%E8%BC%89" alt="下載最新版"></a>
-  <img src="https://img.shields.io/badge/macOS-Apple%20%E6%99%B6%E7%89%87-111?logo=apple" alt="macOS（Apple 晶片）">
-  <img src="https://img.shields.io/badge/Windows-64%20%E4%BD%8D%E5%85%83-0078D6" alt="Windows（64 位元）">
+  <a href="#下載安裝"><img src="https://img.shields.io/badge/macOS-Apple%20%E6%99%B6%E7%89%87-111?logo=apple" alt="macOS（Apple 晶片）：怎麼下載安裝"></a>
+  <a href="#下載安裝"><img src="https://img.shields.io/badge/Windows-64%20%E4%BD%8D%E5%85%83-0078D6" alt="Windows（64 位元）：怎麼下載安裝"></a>
 </p>
 
 <p align="center">
