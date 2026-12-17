@@ -194,3 +194,7 @@ PowerPoint for Mac 沒有「不開視窗」的模式，所以簡報精修台讓 
 - [Electron](https://www.electronjs.org/)、[uv](https://docs.astral.sh/uv/)、[python-pptx](https://python-pptx.readthedocs.io/)
 
 模型不包含在本專案內，安裝時才下載，授權依各模型頁面。
+
+## 授權
+
+目前是實驗室內部使用的工具，還沒有開源授權。App 和程式碼只給實驗室成員使用，保留所有權利；其他人想使用、修改或轉發，請先聯絡作者。
